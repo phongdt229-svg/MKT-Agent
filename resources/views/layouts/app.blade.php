@@ -3,16 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Marketing AI') · Marketing AI</title>
+    <title>@yield('title', config('app.name')) · {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @stack('head')
 </head>
 <body>
 <div class="app">
     <aside class="sidebar">
-        <a class="brand" href="{{ route('dashboard') }}">📣 Marketing AI</a>
+        <a class="brand" href="{{ route('dashboard') }}">📣 {{ config('app.name') }}</a>
         <nav aria-label="Điều hướng chính">
             <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('dashboard')])>Dashboard</a>
+            <a href="{{ route('office') }}" @class(['active' => request()->routeIs('office')])>🏢 Văn phòng AI (3D)</a>
             <div class="section">Vận hành</div>
             @can('campaigns.view')
                 <a href="{{ route('campaigns.index') }}" @class(['active' => request()->routeIs('campaigns.*')])>Chiến dịch</a>

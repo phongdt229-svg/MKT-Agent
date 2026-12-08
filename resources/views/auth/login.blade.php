@@ -3,13 +3,13 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Đăng nhập · Marketing AI</title>
+    <title>Đăng nhập · {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
 <div class="login-wrap">
     <div class="card login-card">
-        <h1>📣 Marketing AI</h1>
+        <h1>📣 {{ config('app.name') }}</h1>
         <p class="muted">Đăng nhập để tiếp tục</p>
         @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ url('/login') }}">

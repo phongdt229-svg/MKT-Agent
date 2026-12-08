@@ -61,6 +61,29 @@ class WebPagesTest extends TestCase
         }
     }
 
+    public function test_office_state_reflects_real_work(): void
+    {
+        $writer = \App\Models\Agent::withoutGlobalScopes()->where('code', 'content_writer')->first();
+        \App\Models\Agent::withoutGlobalScopes()->where('code', 'seo_specialist')->update(['enabled' => false]);
+        Task::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'title' => 'Viết bài blog', 'status' => 'in_progress',
+            'assignee_type' => 'agent', 'assignee_id' => $writer->id,
+        ]);
+        Task::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'title' => 'Chờ brief', 'status' => 'blocked', 'blocked_reason' => 'x',
+            'assignee_type' => 'user', 'assignee_id' => $this->users['marketer']->id,
+        ]);
+
+        $this->actingAs($this->users['manager'])->get(route('office'))->assertOk()->assertSee('office.js');
+        $members = collect($this->getJson(route('office.state'))->assertOk()->json('members'))->keyBy('key');
+
+        $this->assertSame('working', $members["agent-{$writer->id}"]['status']);
+        $this->assertSame('Đang làm: Viết bài blog', $members["agent-{$writer->id}"]['activity']);
+        $this->assertSame('offline', $members->firstWhere('name', 'SEO')['status']);
+        $this->assertSame('blocked', $members["user-{$this->users['marketer']->id}"]['status']);
+        $this->assertTrue($members->firstWhere('name', 'AI Manager')['is_manager']);
+    }
+
     public function test_web_transition_error_is_shown_as_flash(): void
     {
         $task = Task::withoutGlobalScopes()->create([

@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\ApprovalController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,8 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('office', [OfficeController::class, 'index'])->name('office');
+    Route::get('office/state', [OfficeController::class, 'state'])->name('office.state');
 
     Route::resource('campaigns', CampaignController::class);
 
