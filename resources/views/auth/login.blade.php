@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đăng nhập · Marketing AI</title>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+    <div class="card login-card">
+        <h1>📣 Marketing AI</h1>
+        <p class="muted">Đăng nhập để tiếp tục</p>
+        @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
+        <form method="POST" action="{{ url('/login') }}">
+            @csrf
+            <div class="field">
+                <label for="email">Email</label>
+                <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
+            </div>
+            <div class="field">
+                <label for="password">Mật khẩu</label>
+                <input id="password" type="password" name="password" required autocomplete="current-password">
+            </div>
+            <div class="field"><label class="checkbox"><input type="checkbox" name="remember" value="1"> Ghi nhớ đăng nhập</label></div>
+            <button class="btn" style="width:100%">Đăng nhập</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>
