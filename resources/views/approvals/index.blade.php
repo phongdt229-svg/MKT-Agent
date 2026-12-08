@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Phê duyệt')
 @section('content')
-<div class="page-head"><div><h1>Hộp phê duyệt</h1><p class="muted">Đề xuất của AI chỉ thành nhiệm vụ chính thức sau khi được duyệt.</p></div></div>
+<div class="page-head"><div><h1>Hộp phê duyệt</h1><p class="muted">Kế hoạch AI chỉ thành nhiệm vụ, video chỉ được đăng lên fanpage sau khi được duyệt.</p></div></div>
 
 <div class="card actions">
     @foreach(['pending' => 'Chờ duyệt', 'changes_requested' => 'Cần chỉnh sửa', 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', 'all' => 'Tất cả'] as $k => $v)
@@ -18,8 +18,13 @@
         <tbody>
         @foreach($approvals as $a)
             <tr>
-                <td>@if($a->subject)<a href="{{ route('ai.plans.show', $a->subject) }}">{{ \Illuminate\Support\Str::limit($a->subject->title, 80) }}</a>@else (đã xóa) @endif
-                    <div class="small muted">Kế hoạch AI</div></td>
+                <td>@if($a->subject instanceof \App\Models\VideoProject)
+                        <a href="{{ route('studio.show', $a->subject) }}">{{ \Illuminate\Support\Str::limit($a->subject->title, 80) }}</a>
+                        <div class="small muted">🎬 Video đăng fanpage</div>
+                    @elseif($a->subject)
+                        <a href="{{ route('ai.plans.show', $a->subject) }}">{{ \Illuminate\Support\Str::limit($a->subject->title, 80) }}</a>
+                        <div class="small muted">Kế hoạch AI</div>
+                    @else (đã xóa) @endif</td>
                 <td>v{{ $a->subject_version }}</td>
                 <td>@include('partials.status', ['value' => $a->status, 'label' => $a->statusLabel()])</td>
                 <td>{{ $a->requester?->name }}</td>

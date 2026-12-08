@@ -8,8 +8,11 @@ use App\Http\Controllers\Web\ApprovalController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\FanpageController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
+use App\Http\Controllers\Web\ReportController;
+use App\Http\Controllers\Web\StudioController;
 use App\Http\Controllers\Web\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +47,20 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
 
+    // Phòng sản xuất: kịch bản → phim AI → duyệt → fanpage
+    Route::get('studio', [StudioController::class, 'index'])->name('studio.index');
+    Route::post('studio', [StudioController::class, 'store'])->name('studio.store')->middleware('throttle:ai');
+    Route::get('studio/{video}', [StudioController::class, 'show'])->name('studio.show');
+    Route::get('studio/{video}/edit', [StudioController::class, 'edit'])->name('studio.edit');
+    Route::put('studio/{video}', [StudioController::class, 'update'])->name('studio.update');
+    Route::post('studio/{video}/rewrite', [StudioController::class, 'rewrite'])->name('studio.rewrite')->middleware('throttle:ai');
+    Route::post('studio/{video}/render', [StudioController::class, 'render'])->name('studio.render');
+    Route::post('studio/{video}/decision', [StudioController::class, 'decide'])->name('studio.decide');
+    Route::post('studio/{video}/retry-publish', [StudioController::class, 'retryPublish'])->name('studio.retry');
+
+    Route::resource('fanpages', FanpageController::class)->except(['show', 'destroy'])->parameters(['fanpages' => 'fanpage']);
+    Route::post('fanpages/{fanpage}/test', [FanpageController::class, 'test'])->name('fanpages.test')->middleware('throttle:ai');
+
     Route::resource('agents', AgentController::class)->except(['show', 'destroy']);
     Route::resource('providers', ProviderController::class)->except(['show', 'destroy']);
     Route::post('providers/{provider}/test', [ProviderController::class, 'test'])->name('providers.test')->middleware('throttle:ai');
@@ -52,4 +69,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('admin/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
     Route::patch('admin/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
     Route::get('admin/audit', [AdminController::class, 'audit'])->name('admin.audit');
+
+    Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
+    Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
 });

@@ -12,6 +12,8 @@ return [
     'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 16000),
     'max_runs_per_user_per_day' => (int) env('AI_MAX_RUNS_PER_USER_PER_DAY', 50),
     'monthly_budget_usd' => (float) env('AI_MONTHLY_BUDGET_USD', 100),
+    // Tỷ giá quy đổi chi phí sang VND trên báo cáo (chỉ để tham khảo, tự cập nhật theo thực tế).
+    'usd_vnd_rate' => (float) env('AI_USD_VND_RATE', 25500),
 
     // Bảng giá tham khảo (USD / 1M token) để ước tính chi phí.
     'pricing' => [

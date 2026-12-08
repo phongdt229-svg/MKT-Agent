@@ -92,3 +92,14 @@ php artisan test
 ```
 
 36 feature test bao phủ máy trạng thái nhiệm vụ, phân quyền, cô lập tổ chức, luồng AI Manager → phê duyệt → tạo nhiệm vụ, chỉnh sửa/phiên bản, idempotency, lỗi Provider và bảo vệ API key.
+
+## Phòng sản xuất video (fanpage)
+
+Menu **🎬 Sản xuất video**. Mỗi video đi qua 4 khâu, mỗi khâu do một Agent phụ trách:
+
+1. **Biên kịch AI** (`script_writer`) viết kịch bản ngang 16:9 (mặc định 2 phút) theo cảnh: hình ảnh, lời thoại, chữ trên màn hình, prompt cho AI làm phim, kèm caption + hashtag.
+2. **Đạo diễn phim AI** (`video_producer`) dựng phim. Hiện dùng dịch vụ **Mock** (bản xem trước storyboard, không phải file video thật). Thêm Veo/Runway/Kling: viết class `implements App\Services\Studio\Video\VideoGenerator`, khai báo trong `config/studio.php` và đặt `VIDEO_PROVIDER`.
+3. **Phê duyệt**: Manager/Reviewer duyệt, yêu cầu chỉnh sửa hoặc từ chối (người tạo không tự duyệt được). Có thể sửa tay kịch bản/caption hoặc nhờ AI viết lại.
+4. **Quản lý Fanpage** (`fanpage_manager`) đăng video + caption lên fanpage ngay sau khi được duyệt (không bao giờ đăng trùng).
+
+Fanpage quản lý ở menu **📘 Fanpage**: chế độ *Giả lập* (mặc định) hoặc *Đăng thật* qua Facebook Graph API (cần Page Access Token có quyền `pages_manage_posts`; token được mã hóa). Đăng thật yêu cầu video là file thật, nên chỉ dùng được khi đã cấu hình dịch vụ làm phim thật.

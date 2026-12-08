@@ -9,6 +9,7 @@ use App\Models\AiRun;
 use App\Models\Approval;
 use App\Models\Task;
 use App\Models\User;
+use App\Models\VideoProject;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -38,14 +39,38 @@ class OfficeController extends Controller
         $openTasks = Task::visibleTo($user)->whereIn('status', ['todo', 'in_progress', 'review', 'blocked'])
             ->with('campaign:id,name')->orderBy('due_at')->get();
 
-        $activeRuns = AiRun::whereIn('status', ['queued', 'running'])->with('plan:id,title')->get();
+        $activeRuns = AiRun::whereIn('status', ['queued', 'running'])->with('plan:id,title', 'videoProject:id,title')->get();
+        $videos = VideoProject::whereIn('status', ['rendering', 'publishing', 'pending_approval'])->orderBy('id')->get(['id', 'title', 'status']);
         $managerCode = config('ai.manager_agent_code');
 
-        $agents = Agent::with('provider')->orderBy('id')->get()->map(function (Agent $a) use ($openTasks, $activeRuns, $managerCode) {
+        $agents = Agent::with('provider')->orderBy('id')->get()->map(function (Agent $a) use ($openTasks, $activeRuns, $managerCode, $videos) {
             $tasks = $openTasks->where('assignee_type', 'agent')->where('assignee_id', $a->id);
             $runs = $activeRuns->where('agent_id', $a->id);
             $status = ! $a->isUsable() ? 'offline'
                 : ($runs->isNotEmpty() ? 'thinking' : $this->statusFromTasks($tasks));
+            $activity = null;
+            if ($runs->isNotEmpty()) {
+                $run = $runs->first();
+                $activity = $run->videoProject
+                    ? 'Đang viết kịch bản: '.$run->videoProject->title
+                    : 'Đang lập kế hoạch: '.($run->plan?->title ?? 'yêu cầu mới');
+            }
+
+            // Phòng sản xuất: Đạo diễn phim AI & Quản lý Fanpage
+            if ($a->isUsable() && $runs->isEmpty()) {
+                [$videoStatus, $prefix] = match ($a->code) {
+                    config('studio.video_agent_code') => [['rendering' => 'working'], 'Đang làm phim: '],
+                    config('studio.publisher_agent_code') => [['publishing' => 'working', 'pending_approval' => 'reviewing'], null],
+                    default => [[], null],
+                };
+                foreach ($videoStatus as $vs => $officeStatus) {
+                    if ($v = $videos->firstWhere('status', $vs)) {
+                        $status = $officeStatus;
+                        $activity = ($prefix ?? ($vs === 'publishing' ? 'Đang đăng fanpage: ' : 'Chờ duyệt đăng: ')).$v->title;
+                        break;
+                    }
+                }
+            }
 
             return [
                 'key' => 'agent-'.$a->id,
@@ -55,9 +80,7 @@ class OfficeController extends Controller
                 'role' => $a->role,
                 'model' => $a->effectiveModel(),
                 'status' => $status,
-                'activity' => $runs->isNotEmpty()
-                    ? 'Đang lập kế hoạch: '.($runs->first()->plan?->title ?? 'yêu cầu mới')
-                    : $this->activity($tasks),
+                'activity' => $activity ?? $this->activity($tasks),
                 'tasks' => $this->taskList($tasks),
                 'url' => route('agents.edit', $a),
             ];
@@ -86,6 +109,7 @@ class OfficeController extends Controller
                 'running_runs' => $activeRuns->count(),
                 'generating_plans' => AiPlan::whereIn('status', ['generating', 'changes_requested'])->count(),
                 'pending_approvals' => Approval::where('status', 'pending')->count(),
+                'videos_in_production' => VideoProject::whereIn('status', ['scripting', 'rendering', 'publishing'])->count(),
                 'open_tasks' => $openTasks->count(),
                 'overdue_tasks' => $openTasks->filter->isOverdue()->count(),
             ],

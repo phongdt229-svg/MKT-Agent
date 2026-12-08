@@ -11,7 +11,7 @@ class ApprovalController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->hasPermission('approvals.decide') || $user->hasPermission('ai.plan'), 403);
+        abort_unless($user->hasPermission('approvals.decide') || $user->hasPermission('ai.plan') || $user->hasPermission('studio.produce'), 403);
 
         $status = $request->query('status', 'pending');
         $query = Approval::with('subject', 'requester:id,name', 'decider:id,name')->latest('id');

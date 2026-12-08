@@ -14,7 +14,11 @@
 <div class="grid grid-2">
     <div class="card">
         <dl class="props">
-            <dt>Kế hoạch</dt><dd>@if($run->plan)<a href="{{ route('ai.plans.show', $run->plan) }}">{{ $run->plan->title }}</a>@else — @endif</dd>
+            @if($run->videoProject)
+                <dt>Video</dt><dd><a href="{{ route('studio.show', $run->videoProject) }}">{{ $run->videoProject->title }}</a></dd>
+            @else
+                <dt>Kế hoạch</dt><dd>@if($run->plan)<a href="{{ route('ai.plans.show', $run->plan) }}">{{ $run->plan->title }}</a>@else — @endif</dd>
+            @endif
             <dt>Chiến dịch</dt><dd>{{ $run->campaign?->name ?? '—' }}</dd>
             <dt>Agent</dt><dd>{{ $run->agent?->name }} (cấu hình v{{ $run->agent_version }})</dd>
             <dt>Provider / Model</dt><dd>{{ $run->provider?->name }} · {{ $run->model }}</dd>

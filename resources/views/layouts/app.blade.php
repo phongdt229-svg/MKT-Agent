@@ -20,6 +20,15 @@
             @endcan
             <a href="{{ route('tasks.index') }}" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
             <a href="{{ route('tasks.board') }}" @class(['active' => request()->routeIs('tasks.board')])>Bảng Kanban</a>
+            @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
+                <div class="section">Phòng sản xuất</div>
+                @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
+                    <a href="{{ route('studio.index') }}" @class(['active' => request()->routeIs('studio.*')])>🎬 Sản xuất video</a>
+                @endif
+                @can('providers.view')
+                    <a href="{{ route('fanpages.index') }}" @class(['active' => request()->routeIs('fanpages.*')])>📘 Fanpage</a>
+                @endcan
+            @endif
             <div class="section">AI</div>
             @if(auth()->user()->hasPermission('ai.plan') || auth()->user()->hasPermission('approvals.decide'))
                 <a href="{{ route('ai.index') }}" @class(['active' => request()->routeIs('ai.index', 'ai.plans.*')])>AI Manager</a>
@@ -32,11 +41,14 @@
             @can('providers.view')
                 <a href="{{ route('providers.index') }}" @class(['active' => request()->routeIs('providers.*')])>AI Provider</a>
             @endcan
-            @if(auth()->user()->hasPermission('users.manage') || auth()->user()->hasPermission('audit.view'))
+            @if(auth()->user()->hasPermission('users.manage') || auth()->user()->hasPermission('audit.view') || auth()->user()->hasPermission('reports.view'))
                 <div class="section">Quản trị</div>
             @endif
             @can('users.manage')
                 <a href="{{ route('admin.users') }}" @class(['active' => request()->routeIs('admin.users')])>Người dùng</a>
+            @endcan
+            @can('reports.view')
+                <a href="{{ route('reports.usage') }}" @class(['active' => request()->routeIs('reports.*')])>📊 Token &amp; chi phí</a>
             @endcan
             @can('audit.view')
                 <a href="{{ route('admin.audit') }}" @class(['active' => request()->routeIs('admin.audit')])>Audit Log</a>

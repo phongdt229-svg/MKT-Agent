@@ -12,7 +12,7 @@ class AiRunController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $query = AiRun::with('agent:id,name', 'provider:id,name', 'requester:id,name', 'plan:id,title')->latest('id');
+        $query = AiRun::with('agent:id,name', 'provider:id,name', 'requester:id,name', 'plan:id,title', 'videoProject:id,title')->latest('id');
         if (! $user->hasPermission('reports.view') && ! $user->hasPermission('approvals.decide')) {
             $query->where('requested_by', $user->id);
         }
@@ -32,6 +32,6 @@ class AiRunController extends Controller
         abort_unless((int) $run->requested_by === $user->id || $user->hasPermission('reports.view')
             || $user->hasPermission('approvals.decide') || $user->hasPermission('ai.plan'), 403);
 
-        return view('ai.run', ['run' => $run->load('agent', 'provider', 'requester', 'plan', 'campaign')]);
+        return view('ai.run', ['run' => $run->load('agent', 'provider', 'requester', 'plan', 'videoProject', 'campaign')]);
     }
 }

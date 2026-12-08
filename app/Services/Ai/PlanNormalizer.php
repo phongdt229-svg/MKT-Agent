@@ -81,7 +81,7 @@ class PlanNormalizer
     }
 
     /** Lấy JSON từ văn bản (chấp nhận code fence hoặc văn bản thừa quanh JSON). */
-    private static function decode(string $text): mixed
+    public static function decode(string $text): mixed
     {
         $text = trim($text);
         if (preg_match('/```(?:json)?\s*(.+?)```/s', $text, $m)) {

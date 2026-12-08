@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\AiProvider;
 use App\Models\Campaign;
 use App\Models\Organization;
+use App\Models\SocialAccount;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -27,6 +28,14 @@ class DatabaseSeeder extends Seeder
             $users[$role] = User::updateOrCreate(
                 ['email' => "{$role}@example.com"],
                 ['name' => $name, 'password' => 'password', 'role' => $role, 'organization_id' => $org->id, 'is_active' => true],
+            );
+        }
+
+        // Tài khoản quản trị riêng cho máy local: khai báo trong .env (không lưu mật khẩu trong mã nguồn).
+        if (($adminEmail = env('DEMO_ADMIN_EMAIL')) && ($adminPassword = env('DEMO_ADMIN_PASSWORD'))) {
+            User::updateOrCreate(
+                ['email' => $adminEmail],
+                ['name' => 'Admin', 'password' => $adminPassword, 'role' => 'admin', 'organization_id' => $org->id, 'is_active' => true],
             );
         }
 
@@ -57,6 +66,11 @@ class DatabaseSeeder extends Seeder
                 $agent->versions()->create(['version' => 1, 'snapshot' => $agent->snapshot(), 'created_by' => $users['admin']->id]);
             }
         }
+
+        SocialAccount::withoutGlobalScopes()->firstOrCreate(
+            ['organization_id' => $org->id, 'platform' => 'facebook', 'page_id' => 'demo-page'],
+            ['name' => 'Fanpage Demo (giả lập)', 'mode' => 'mock', 'enabled' => true, 'created_by' => $users['admin']->id],
+        );
 
         Campaign::withoutGlobalScopes()->firstOrCreate(
             ['organization_id' => $org->id, 'name' => 'Ra mắt sản phẩm Q1/2027'],
@@ -100,6 +114,17 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Đánh giá và đề xuất chỉnh sửa.', 'capabilities' => ['brand_review', 'tone_of_voice']],
             ['code' => 'marketing_qa', 'name' => 'Marketing QA', 'role' => 'Kiểm tra chất lượng đầu ra',
                 'description' => 'Kết quả kiểm tra và danh sách lỗi.', 'capabilities' => ['quality_check', 'proofreading']],
+            // Phòng sản xuất nội dung: kịch bản → phim AI → fanpage
+            ['code' => 'script_writer', 'name' => 'Biên kịch AI', 'role' => 'Viết kịch bản video và caption',
+                'description' => 'Viết kịch bản video 16:9 theo cảnh (hình ảnh, lời thoại, chữ trên màn hình, prompt cho AI video) và caption fanpage.',
+                'system_instructions' => 'Bạn là biên kịch video quảng cáo của phòng Marketing: viết kịch bản ngắn, hook mạnh trong 3 giây đầu, kể chuyện bằng hình ảnh, lời kêu gọi hành động rõ ràng.',
+                'capabilities' => ['scriptwriting', 'storyboard', 'caption', 'hashtag']],
+            ['code' => 'video_producer', 'name' => 'Đạo diễn phim AI', 'role' => 'Dựng phim AI từ kịch bản',
+                'description' => 'Gửi từng cảnh tới dịch vụ tạo video AI và ghép thành phim 16:9.',
+                'capabilities' => ['ai_video', 'video_editing']],
+            ['code' => 'fanpage_manager', 'name' => 'Quản lý Fanpage', 'role' => 'Đăng video kèm caption lên fanpage',
+                'description' => 'Đăng video đã được duyệt lên fanpage Facebook kèm caption và hashtag.',
+                'capabilities' => ['facebook', 'publishing']],
         ];
     }
 }

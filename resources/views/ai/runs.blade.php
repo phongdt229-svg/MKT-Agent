@@ -31,7 +31,7 @@
             <tr>
                 <td><a href="{{ route('ai.runs.show', $r) }}">{{ $r->created_at->format('d/m/Y H:i') }}</a></td>
                 <td>{{ $r->typeLabel() }}</td>
-                <td>@if($r->plan)<a href="{{ route('ai.plans.show', $r->plan) }}">{{ \Illuminate\Support\Str::limit($r->plan->title, 40) }}</a>@endif</td>
+                <td>@if($r->plan)<a href="{{ route('ai.plans.show', $r->plan) }}">{{ \Illuminate\Support\Str::limit($r->plan->title, 40) }}</a>@elseif($r->videoProject)🎬 <a href="{{ route('studio.show', $r->videoProject) }}">{{ \Illuminate\Support\Str::limit($r->videoProject->title, 40) }}</a>@endif</td>
                 <td>{{ $r->agent?->name }}<div class="small muted">{{ $r->provider?->name }} · {{ $r->model }}</div></td>
                 <td>@include('partials.status', ['value' => $r->status, 'label' => $r->statusLabel()])</td>
                 <td class="small">{{ $r->input_tokens ?? '—' }} / {{ $r->output_tokens ?? '—' }}</td>

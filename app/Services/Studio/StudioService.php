@@ -1,0 +1,495 @@
+<?php
+
+namespace App\Services\Studio;
+
+use App\Exceptions\BusinessRuleException;
+use App\Jobs\PublishVideoJob;
+use App\Jobs\RenderVideoJob;
+use App\Jobs\WriteScriptJob;
+use App\Models\Agent;
+use App\Models\AiRun;
+use App\Models\Approval;
+use App\Models\Campaign;
+use App\Models\SocialAccount;
+use App\Models\User;
+use App\Models\VideoProject;
+use App\Services\Ai\AiManagerService;
+use App\Services\Ai\GenerateRequest;
+use App\Services\Ai\ProviderException;
+use App\Services\Ai\ProviderManager;
+use App\Services\AuditLogger;
+use App\Services\Studio\Publishing\FacebookPublisher;
+use App\Services\Studio\Publishing\MockPublisher;
+use App\Services\Studio\Publishing\Publisher;
+use App\Services\Studio\Video\VideoGenerator;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Phòng sản xuất nội dung:
+ *  1. Biên kịch AI viết kịch bản + caption   (WriteScriptJob)
+ *  2. Đạo diễn AI làm phim ngang 16:9             (RenderVideoJob)
+ *  3. Con người phê duyệt                      (ApprovalService → approve/reject/requestChanges)
+ *  4. Quản lý fanpage đăng video kèm caption   (PublishVideoJob)
+ * Không có bước nào đăng ra bên ngoài khi chưa được duyệt.
+ */
+class StudioService
+{
+    public function __construct(private ProviderManager $providers, private AiManagerService $aiManager) {}
+
+    // ───────────────────────── 1. Kịch bản ─────────────────────────
+
+    public function create(User $user, array $data): VideoProject
+    {
+        $project = VideoProject::create([
+            'campaign_id' => $data['campaign_id'] ?? null,
+            'social_account_id' => $data['social_account_id'] ?? null,
+            'title' => $data['title'],
+            'brief' => $data['brief'],
+            'tone' => $data['tone'] ?? null,
+            'duration_seconds' => $data['duration_seconds'] ?? config('studio.default_duration', 120),
+            'aspect_ratio' => '16:9',
+            'auto_render' => (bool) ($data['auto_render'] ?? true),
+            'requested_by' => $user->id,
+        ]);
+        AuditLogger::log('video.created', $project);
+
+        return $this->requestScript($project, $user);
+    }
+
+    /** Giao cho Biên kịch AI viết (hoặc viết lại theo nhận xét). */
+    public function requestScript(VideoProject $project, User $user, ?string $feedback = null): VideoProject
+    {
+        if ($project->isBusy()) {
+            throw new BusinessRuleException('Video đang được xử lý, vui lòng chờ.', 'VIDEO_BUSY', 409);
+        }
+        if (in_array($project->status, ['published', 'publish_failed', 'rejected'], true)) {
+            throw new BusinessRuleException('Video đã kết thúc quy trình, không thể viết lại kịch bản.', 'VIDEO_CLOSED', 409);
+        }
+        $this->aiManager->assertWithinLimits($user);
+        $agent = $this->agent($project->organization_id, 'script_agent_code', 'Biên kịch AI');
+
+        $run = DB::transaction(function () use ($project, $user, $feedback, $agent) {
+            $project->update(['status' => 'scripting', 'last_error' => null]);
+            $approval = $project->latestApproval();
+            if ($approval && $approval->status === 'pending') {
+                // Kịch bản sắp thay đổi: rút khỏi hàng chờ duyệt cho tới khi có video mới.
+                $approval->update(['status' => 'changes_requested']);
+                $approval->events()->create([
+                    'actor_id' => $user->id, 'action' => 'edited', 'subject_version' => $project->script_version,
+                    'comment' => 'Yêu cầu AI viết lại kịch bản: '.mb_substr((string) $feedback, 0, 500),
+                ]);
+            }
+
+            return AiRun::create([
+                'organization_id' => $project->organization_id,
+                'type' => $feedback !== null ? 'video_script_revision' : 'video_script',
+                'campaign_id' => $project->campaign_id,
+                'video_project_id' => $project->id,
+                'agent_id' => $agent->id,
+                'agent_version' => $agent->version,
+                'provider_id' => $agent->provider_id,
+                'model' => $agent->effectiveModel(),
+                'input_summary' => array_filter([
+                    'title' => $project->title,
+                    'brief' => mb_substr($project->brief, 0, 500),
+                    'duration_seconds' => $project->duration_seconds,
+                    'feedback' => $feedback,
+                    'base_version' => $project->script_version ?: null,
+                ], fn ($v) => $v !== null),
+                'status' => 'queued',
+                'requested_by' => $user->id,
+            ]);
+        });
+
+        AuditLogger::log('video.script_requested', $project, ['run_id' => $run->id, 'revision' => $feedback !== null]);
+        WriteScriptJob::dispatch($run->id)->afterCommit();
+
+        return $project->fresh();
+    }
+
+    public function executeScript(AiRun $run): void
+    {
+        $run = AiRun::withoutGlobalScopes()->find($run->id);
+        if (! $run || $run->status !== 'queued') {
+            return;
+        }
+        $project = VideoProject::withoutGlobalScopes()->findOrFail($run->video_project_id);
+        $agent = Agent::withoutGlobalScopes()->with('provider')->find($run->agent_id);
+        $run->update(['status' => 'running', 'started_at' => now()]);
+
+        try {
+            if (! $agent || ! $agent->isUsable()) {
+                throw new ProviderException('Agent Biên kịch hoặc Provider của nó đã bị tắt.', 'AGENT_UNAVAILABLE');
+            }
+            $campaign = $project->campaign_id ? Campaign::withoutGlobalScopes()->find($project->campaign_id) : null;
+            $request = new GenerateRequest(
+                model: $run->model,
+                system: ScriptPrompt::system($agent),
+                prompt: ScriptPrompt::prompt($project, $campaign, $run->input_summary['feedback'] ?? null),
+                maxTokens: config('ai.max_output_tokens'),
+                task: 'video_script',
+            );
+            $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
+            $script = ScriptNormalizer::fromText($response->text);
+        } catch (\Throwable $e) {
+            if (! $e instanceof ProviderException) {
+                report($e);
+                $e = new ProviderException('Lỗi hệ thống khi viết kịch bản.', 'INTERNAL_ERROR');
+            }
+            DB::transaction(function () use ($run, $project, $e) {
+                $run->update([
+                    'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
+                    'finished_at' => now(), 'error_code' => $e->errorCode,
+                    'error_message' => mb_substr($e->getMessage(), 0, 1000),
+                ]);
+                $project->update([
+                    'status' => $project->script ? 'script_ready' : 'failed',
+                    'last_error' => 'Viết kịch bản thất bại: '.$e->getMessage(),
+                ]);
+            });
+
+            return;
+        }
+
+        $render = false;
+        DB::transaction(function () use ($run, $project, $response, $script, &$render) {
+            $run->refresh();
+            if ($run->status === 'cancelled') {
+                return;
+            }
+            $run->update([
+                'status' => 'succeeded', 'finished_at' => now(), 'output' => $response->text,
+                'input_tokens' => $response->inputTokens, 'output_tokens' => $response->outputTokens,
+                'estimated_cost' => ProviderManager::estimateCost($run->model, $response->inputTokens, $response->outputTokens),
+            ]);
+            $this->applyScript($project, $script, 'ai');
+            $project->update(['status' => 'script_ready', 'last_error' => null]);
+            $render = $project->auto_render;
+        });
+
+        if ($render) {
+            $this->beginRender($project->fresh());
+        }
+    }
+
+    /** Người dùng sửa kịch bản/caption → phiên bản mới. Sửa cảnh quay thì phải làm lại phim. */
+    public function saveHumanScript(VideoProject $project, User $user, array $content, ?string $note = null): VideoProject
+    {
+        if (! $project->isEditable()) {
+            throw new BusinessRuleException('Chỉ sửa được kịch bản khi video chưa được duyệt đăng.', 'VIDEO_NOT_EDITABLE', 409);
+        }
+        $script = ScriptNormalizer::normalize($content);
+        $scenesChanged = $script['scenes'] !== ($project->script['scenes'] ?? null);
+
+        DB::transaction(function () use ($project, $user, $script, $scenesChanged, $note) {
+            $this->applyScript($project, $script, 'human', resetVideo: $scenesChanged);
+            $approval = $project->latestApproval();
+
+            if ($scenesChanged && $project->status === 'pending_approval') {
+                // Video cũ không còn khớp kịch bản: rút khỏi hàng chờ duyệt, cần làm lại phim.
+                $project->update(['status' => 'changes_requested']);
+                $approval?->update(['status' => 'changes_requested']);
+            }
+            if ($approval && in_array($approval->status, ['pending', 'changes_requested'], true)) {
+                if ($approval->status === 'pending') {
+                    $approval->update(['subject_version' => $project->script_version]);
+                }
+                $approval->events()->create([
+                    'actor_id' => $user->id, 'action' => 'edited', 'subject_version' => $project->script_version,
+                    'comment' => trim(($note ?: 'Chỉnh sửa kịch bản/caption').($scenesChanged ? ' — cảnh quay thay đổi, cần làm lại phim.' : '')),
+                ]);
+            }
+            AuditLogger::log('video.script_edited', $project, ['version' => $project->script_version, 'scenes_changed' => $scenesChanged]);
+        });
+
+        return $project->fresh();
+    }
+
+    // ───────────────────────── 2. Làm phim ─────────────────────────
+
+    public function startRender(VideoProject $project, User $user): VideoProject
+    {
+        if (! $project->canRender()) {
+            throw new BusinessRuleException('Chỉ làm phim được khi đã có kịch bản và video chưa gửi duyệt.', 'VIDEO_CANNOT_RENDER', 409);
+        }
+        $this->beginRender($project);
+        AuditLogger::log('video.render_requested', $project);
+
+        return $project->fresh();
+    }
+
+    private function beginRender(VideoProject $project): void
+    {
+        $agent = Agent::withoutGlobalScopes()->where('organization_id', $project->organization_id)
+            ->where('code', config('studio.video_agent_code'))->first();
+        if ($agent && ! $agent->enabled) {
+            $project->update(['last_error' => 'Agent Đạo diễn phim AI đang tắt, chưa thể làm phim.']);
+
+            return;
+        }
+
+        $project->update([
+            'status' => 'rendering', 'video_provider' => config('studio.video.driver'), 'video_job_ref' => null,
+            'video_url' => null, 'video_is_mock' => false, 'rendered_at' => null,
+            'render_attempts' => 0, 'render_started_at' => now(), 'last_error' => null,
+        ]);
+        RenderVideoJob::dispatch($project->id)->afterCommit();
+    }
+
+    /** Gọi từ RenderVideoJob: gửi job / kiểm tra tiến độ. Trả về true nếu cần kiểm tra lại. */
+    public function pollRender(int $projectId): bool
+    {
+        $project = VideoProject::withoutGlobalScopes()->find($projectId);
+        if (! $project || $project->status !== 'rendering') {
+            return false;
+        }
+
+        try {
+            $generator = $this->videoGenerator();
+            if (! $project->video_job_ref) {
+                $project->update(['video_job_ref' => $generator->submit($project)]);
+            }
+            $result = $generator->check($project, $project->video_job_ref);
+        } catch (\Throwable $e) {
+            if (! $e instanceof ProviderException) {
+                report($e);
+            }
+            $this->failRender($project, $e instanceof ProviderException ? $e->getMessage() : 'Lỗi hệ thống khi làm phim.');
+
+            return false;
+        }
+
+        if ($result->status === 'processing') {
+            $project->increment('render_attempts');
+            if ($project->render_attempts >= config('studio.video.max_polls', 120)) {
+                $this->failRender($project, 'Quá thời gian chờ dịch vụ làm phim.');
+
+                return false;
+            }
+
+            return true;
+        }
+
+        if ($result->status === 'failed') {
+            $this->failRender($project, $result->error ?? 'Dịch vụ làm phim báo lỗi.');
+
+            return false;
+        }
+
+        DB::transaction(function () use ($project, $result) {
+            $project->update([
+                'video_url' => $result->url, 'video_is_mock' => $result->isMock,
+                'rendered_at' => now(), 'status' => 'pending_approval', 'last_error' => null,
+            ]);
+            $this->submitForApproval($project);
+        });
+
+        return false;
+    }
+
+    private function failRender(VideoProject $project, string $message): void
+    {
+        $project->update(['status' => 'script_ready', 'last_error' => 'Làm phim thất bại: '.mb_substr($message, 0, 900)]);
+        AuditLogger::log('video.render_failed', $project, ['message' => $message]);
+    }
+
+    public function videoGenerator(): VideoGenerator
+    {
+        $driver = config('studio.video.driver');
+        $class = config("studio.video.drivers.{$driver}");
+        if (! $class) {
+            throw new ProviderException("Dịch vụ làm phim chưa được hỗ trợ: {$driver}", 'UNSUPPORTED_VIDEO_PROVIDER');
+        }
+
+        return app($class);
+    }
+
+    // ───────────────────────── 3. Phê duyệt ─────────────────────────
+
+    private function submitForApproval(VideoProject $project): void
+    {
+        $approval = $project->latestApproval();
+        if ($approval && in_array($approval->status, ['pending', 'changes_requested'], true)) {
+            $approval->update(['status' => 'pending', 'subject_version' => $project->script_version]);
+            $approval->events()->create(['action' => 'resubmitted', 'subject_version' => $project->script_version]);
+
+            return;
+        }
+
+        $approval = Approval::withoutGlobalScopes()->create([
+            'organization_id' => $project->organization_id,
+            'subject_type' => $project->getMorphClass(),
+            'subject_id' => $project->id,
+            'subject_version' => $project->script_version,
+            'status' => 'pending',
+            'requested_by' => $project->requested_by,
+        ]);
+        $approval->events()->create(['actor_id' => $project->requested_by, 'action' => 'submitted', 'subject_version' => $project->script_version]);
+    }
+
+    public function approve(Approval $approval, User $user, ?string $comment): Approval
+    {
+        DB::transaction(function () use ($approval, $user, $comment) {
+            /** @var VideoProject $project */
+            $project = VideoProject::lockForUpdate()->findOrFail($approval->subject_id);
+            $approval->refresh();
+            if ($approval->status !== 'pending' || $project->status !== 'pending_approval') {
+                throw new BusinessRuleException('Video không ở trạng thái chờ duyệt.', 'APPROVAL_NOT_PENDING', 409);
+            }
+            $this->assertPublishable($project);
+
+            $approval->update(['status' => 'approved', 'decided_by' => $user->id, 'decided_at' => now()]);
+            $approval->events()->create([
+                'actor_id' => $user->id, 'action' => 'approved', 'subject_version' => $approval->subject_version, 'comment' => $comment,
+            ]);
+            $project->update(['status' => 'publishing', 'last_error' => null]);
+            AuditLogger::log('approval.approved', $approval, ['video_project_id' => $project->id, 'version' => $approval->subject_version]);
+            PublishVideoJob::dispatch($project->id)->afterCommit();
+        });
+
+        return $approval->fresh();
+    }
+
+    public function reject(Approval $approval, User $user, string $comment): Approval
+    {
+        DB::transaction(function () use ($approval, $user, $comment) {
+            $approval->update(['status' => 'rejected', 'decided_by' => $user->id, 'decided_at' => now()]);
+            $approval->events()->create([
+                'actor_id' => $user->id, 'action' => 'rejected', 'subject_version' => $approval->subject_version, 'comment' => $comment,
+            ]);
+            $approval->subject->update(['status' => 'rejected']);
+            AuditLogger::log('approval.rejected', $approval, ['reason' => $comment]);
+        });
+
+        return $approval->fresh();
+    }
+
+    /** Không tự chạy lại AI / làm lại phim (tốn phí): người dùng chọn sửa tay hoặc nhờ AI viết lại. */
+    public function requestChanges(Approval $approval, User $user, string $comment): Approval
+    {
+        DB::transaction(function () use ($approval, $user, $comment) {
+            $approval->update(['status' => 'changes_requested']);
+            $approval->events()->create([
+                'actor_id' => $user->id, 'action' => 'changes_requested', 'subject_version' => $approval->subject_version, 'comment' => $comment,
+            ]);
+            $approval->subject->update(['status' => 'changes_requested']);
+            AuditLogger::log('approval.changes_requested', $approval);
+        });
+
+        return $approval->fresh();
+    }
+
+    private function assertPublishable(VideoProject $project): void
+    {
+        $account = $project->social_account_id ? SocialAccount::withoutGlobalScopes()->find($project->social_account_id) : null;
+        if (! $account || ! $account->isUsable()) {
+            throw new BusinessRuleException('Video chưa chọn fanpage hoặc fanpage đang tắt/thiếu token. Hãy chọn fanpage trước khi duyệt.', 'FANPAGE_UNAVAILABLE', 422);
+        }
+        if ($account->isLive() && ($project->video_is_mock || ! $project->video_url)) {
+            throw new BusinessRuleException('Fanpage "'.$account->name.'" đăng thật nhưng video chỉ là bản mô phỏng (Mock). Hãy cấu hình dịch vụ làm phim thật hoặc chọn fanpage giả lập.', 'VIDEO_NOT_AVAILABLE', 422);
+        }
+    }
+
+    // ───────────────────────── 4. Đăng fanpage ─────────────────────────
+
+    public function executePublish(int $projectId): void
+    {
+        $project = VideoProject::withoutGlobalScopes()->find($projectId);
+        if (! $project || $project->status !== 'publishing') {
+            return;
+        }
+        if ($project->post_id) { // idempotent: không bao giờ đăng 2 lần
+            $project->update(['status' => 'published']);
+
+            return;
+        }
+
+        $account = SocialAccount::withoutGlobalScopes()->find($project->social_account_id);
+        try {
+            if (! $account || ! $account->isUsable()) {
+                throw new ProviderException('Fanpage không khả dụng (đã tắt hoặc thiếu token).', 'FANPAGE_UNAVAILABLE');
+            }
+            $result = $this->publisherFor($account)->publish($account, $project);
+        } catch (\Throwable $e) {
+            if (! $e instanceof ProviderException) {
+                report($e);
+                $e = new ProviderException('Lỗi hệ thống khi đăng fanpage.', 'INTERNAL_ERROR');
+            }
+            $project->update(['status' => 'publish_failed', 'last_error' => 'Đăng fanpage thất bại: '.$e->getMessage()]);
+            AuditLogger::log('video.publish_failed', $project, ['code' => $e->errorCode]);
+
+            return;
+        }
+
+        $project->update([
+            'status' => 'published', 'post_id' => $result->postId, 'post_url' => $result->url,
+            'published_at' => now(), 'last_error' => null,
+        ]);
+        AuditLogger::log('video.published', $project, ['post_id' => $result->postId, 'fanpage' => $account->name, 'mode' => $account->mode]);
+    }
+
+    public function retryPublish(VideoProject $project, User $user): VideoProject
+    {
+        if ($project->status !== 'publish_failed') {
+            throw new BusinessRuleException('Chỉ thử đăng lại được video đăng thất bại.', 'VIDEO_NOT_FAILED', 409);
+        }
+        $this->assertPublishable($project);
+        $project->update(['status' => 'publishing', 'last_error' => null]);
+        AuditLogger::log('video.publish_retried', $project);
+        PublishVideoJob::dispatch($project->id)->afterCommit();
+
+        return $project->fresh();
+    }
+
+    public function publisherFor(SocialAccount $account): Publisher
+    {
+        return $account->isLive() ? app(FacebookPublisher::class) : app(MockPublisher::class);
+    }
+
+    public function testAccount(SocialAccount $account): array
+    {
+        try {
+            $message = $this->publisherFor($account)->healthCheck($account);
+            $ok = true;
+        } catch (ProviderException $e) {
+            $message = $e->getMessage();
+            $ok = false;
+        }
+        $account->forceFill([
+            'last_checked_at' => now(), 'last_check_status' => $ok ? 'ok' : 'failed',
+            'last_check_message' => mb_substr($message, 0, 500),
+        ])->save();
+        AuditLogger::log('fanpage.tested', $account, ['ok' => $ok]);
+
+        return ['ok' => $ok, 'message' => $message];
+    }
+
+    // ───────────────────────── tiện ích ─────────────────────────
+
+    private function applyScript(VideoProject $project, array $script, string $source, bool $resetVideo = true): void
+    {
+        $data = [
+            'script' => collect($script)->except(['caption', 'hashtags'])->all(),
+            'caption' => $script['caption'],
+            'hashtags' => $script['hashtags'],
+            'script_version' => $project->script_version + 1,
+            'script_source' => $source,
+        ];
+        if ($resetVideo) {
+            $data += ['video_url' => null, 'video_is_mock' => false, 'video_job_ref' => null, 'rendered_at' => null];
+        }
+        $project->update($data);
+    }
+
+    private function agent(int $organizationId, string $configKey, string $label): Agent
+    {
+        $code = config("studio.{$configKey}");
+        $agent = Agent::withoutGlobalScopes()->with('provider')
+            ->where('organization_id', $organizationId)->where('code', $code)->first();
+        if (! $agent || ! $agent->isUsable()) {
+            throw new BusinessRuleException("{$label} chưa sẵn sàng: cần bật Agent \"{$code}\" và Provider của nó.", 'AGENT_UNAVAILABLE');
+        }
+
+        return $agent;
+    }
+}

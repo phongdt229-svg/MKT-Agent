@@ -108,6 +108,12 @@ class AiManagerService
             if ($plan = $run->plan) {
                 $this->restorePlanAfterFailedRun($plan, 'AI Run đã bị hủy.');
             }
+            if ($project = $run->videoProject) {
+                $project->update([
+                    'status' => $project->script ? 'script_ready' : 'failed',
+                    'last_error' => 'Lần viết kịch bản đã bị hủy.',
+                ]);
+            }
         });
         AuditLogger::log('ai_run.cancelled', $run);
 
@@ -295,7 +301,7 @@ class AiManagerService
     }
 
     /** Kiểm soát chi phí: giới hạn số lần chạy/ngày/người và ngân sách tháng của tổ chức. */
-    private function assertWithinLimits(User $user): void
+    public function assertWithinLimits(User $user): void
     {
         $runsToday = AiRun::withoutGlobalScopes()->where('requested_by', $user->id)
             ->where('created_at', '>=', now()->startOfDay())->count();

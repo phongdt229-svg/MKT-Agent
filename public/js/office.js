@@ -360,6 +360,7 @@ function renderHud(s) {
     hudEl.innerHTML = [
         ['AI Run đang chạy', s.running_runs],
         ['Kế hoạch đang lập', s.generating_plans],
+        ['Video đang sản xuất', s.videos_in_production ?? 0],
         ['Chờ duyệt', s.pending_approvals],
         ['Nhiệm vụ mở', s.open_tasks],
         ['Quá hạn', s.overdue_tasks],

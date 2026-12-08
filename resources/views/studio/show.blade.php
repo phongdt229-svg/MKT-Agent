@@ -1,0 +1,272 @@
+@extends('layouts.app')
+@section('title', $video->title)
+@if($video->isBusy())
+    @push('head')<meta http-equiv="refresh" content="4">@endpush
+@endif
+@section('content')
+@php
+    $user = auth()->user();
+    $s = $video->script;
+    $scenes = $s['scenes'] ?? [];
+    $total = array_sum(array_column($scenes, 'duration_seconds'));
+    $step = $video->stepIndex();
+    $canProduce = $user->hasPermission('studio.produce');
+    $canDecide = $approval && $approval->status === 'pending' && $user->hasPermission('approvals.decide') && (int) $approval->requested_by !== $user->id;
+    $playerStyle = $video->aspect_ratio === '9:16' ? 'aspect-ratio: 9 / 16; max-width: 320px; margin: 0 auto' : 'aspect-ratio: 16 / 9';
+    $fmt = fn (int $sec) => sprintf('%d:%02d', intdiv($sec, 60), $sec % 60);
+    $finished = in_array($video->status, ['published'], true);
+    $steps = [
+        1 => ['✍️ Viết kịch bản', 'Biên kịch AI'],
+        2 => ['🎥 Làm phim AI', 'Đạo diễn phim AI'],
+        3 => ['✅ Phê duyệt', 'Người duyệt'],
+        4 => ['📘 Đăng fanpage', 'Quản lý Fanpage'],
+    ];
+@endphp
+
+<div class="page-head">
+    <div>
+        <h1>{{ $video->title }}</h1>
+        @include('partials.status', ['value' => $video->status, 'label' => $video->statusLabel()])
+        @if($video->script_version)<span class="badge {{ $video->script_source === 'ai' ? 'badge-ai' : 'badge-blue' }}">Kịch bản v{{ $video->script_version }} · {{ $video->script_source === 'ai' ? 'AI viết' : 'Người chỉnh sửa' }}</span>@endif
+        <p class="muted small">{{ \App\Models\VideoProject::aspectLabel($video->aspect_ratio) }} · {{ $fmt($video->duration_seconds) }} yêu cầu
+            · Fanpage: {{ $video->socialAccount?->name ?? 'chưa chọn' }}
+            · Tạo bởi {{ $video->requester?->name }} lúc {{ $video->created_at->format('d/m/Y H:i') }}
+            @if($video->campaign) · Chiến dịch: <a href="{{ route('campaigns.show', $video->campaign) }}">{{ $video->campaign->name }}</a>@endif</p>
+    </div>
+    <div class="actions">
+        <a class="btn btn-secondary" href="{{ route('studio.index') }}">← Danh sách</a>
+        @if($canProduce && $video->isEditable())<a class="btn btn-secondary" href="{{ route('studio.edit', $video) }}">✏️ Sửa kịch bản / caption</a>@endif
+        @if($canProduce && $video->canRender())
+            <form method="POST" action="{{ route('studio.render', $video) }}">@csrf <button class="btn">🎥 {{ $video->hasVideo() ? 'Làm lại phim' : 'Làm phim' }}</button></form>
+        @endif
+    </div>
+</div>
+
+<ol class="stepper" aria-label="Tiến trình sản xuất">
+    @foreach($steps as $i => [$label, $who])
+        <li @class(['done' => $i < $step || ($i === 4 && $finished), 'current' => $i === $step && ! $finished]) @if($i === $step) aria-current="step" @endif>
+            {{ $label }}<small>{{ $who }}</small></li>
+    @endforeach
+</ol>
+
+@if($video->status === 'scripting')
+    <div class="alert alert-info" role="status">✍️ Biên kịch AI đang viết kịch bản… Trang tự làm mới.
+        @if($run = $video->runs->first(fn ($r) => ! $r->isFinished()))
+            <form method="POST" action="{{ route('ai.runs.cancel', $run) }}" style="display:inline" onsubmit="return confirm('Hủy lần viết kịch bản này?')">@csrf <button class="btn btn-secondary btn-sm">Hủy</button></form>
+        @endif
+        <div class="small muted">Nếu trạng thái không đổi, hãy đảm bảo queue worker đang chạy: <code>php artisan queue:work</code></div></div>
+@elseif($video->status === 'rendering')
+    <div class="alert alert-info" role="status">🎥 Đạo diễn phim AI đang dựng {{ count($scenes) }} cảnh ({{ $fmt($total) }})… Trang tự làm mới.
+        <div class="small muted">Dịch vụ: {{ $video->video_provider }} · đã kiểm tra {{ $video->render_attempts }} lần</div></div>
+@elseif($video->status === 'publishing')
+    <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
+@elseif($video->status === 'published')
+    <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->format('d/m/Y H:i') }}.
+        @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@else <span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@endif</div>
+@elseif($video->status === 'pending_approval')
+    <div class="alert alert-ai">⚠️ Video và caption do AI tạo, <strong>chưa được duyệt</strong>. Hãy xem kỹ nội dung, số liệu và hình ảnh trước khi duyệt đăng.</div>
+@elseif($video->status === 'changes_requested')
+    <div class="alert alert-ai">↺ Người duyệt yêu cầu chỉnh sửa. Hãy sửa tay hoặc nhờ AI viết lại, sau đó làm lại phim để gửi duyệt lại.</div>
+@elseif($video->status === 'script_ready' && ! $video->hasVideo())
+    <div class="alert alert-info">Kịch bản đã sẵn sàng. Kiểm tra rồi bấm <strong>🎥 Làm phim</strong> để Đạo diễn AI dựng video.</div>
+@endif
+@if($video->last_error)
+    <div class="alert alert-error" role="alert">{{ $video->last_error }}
+        @if($video->status === 'publish_failed' && ($canProduce || $user->hasPermission('approvals.decide')))
+            <form method="POST" action="{{ route('studio.retry', $video) }}" style="display:inline">@csrf <button class="btn btn-secondary btn-sm">Thử đăng lại</button></form>
+        @endif
+    </div>
+@endif
+
+@if($s)
+<div class="studio-grid">
+    <div>
+        <div class="card">
+            <h2>Video</h2>
+            @if($video->video_url && ! $video->video_is_mock)
+                <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
+            @else
+                <div class="player" id="player" style="{{ $playerStyle }}" data-scenes='@json($scenes)' aria-label="Bản xem trước storyboard">
+                    @if($video->hasVideo())<span class="pl-badge">MOCK</span>@endif
+                    <div class="pl-bg"></div>
+                    <div class="pl-visual"></div>
+                    <div class="pl-text"></div>
+                    <div class="pl-sub"></div>
+                    <div class="pl-ctrl"><button type="button" class="pl-play">▶ Phát</button><button type="button" class="pl-speed">x1</button><span class="pl-time">0:00 / {{ $fmt($total) }}</span></div>
+                    <div class="pl-bar"><span></span></div>
+                </div>
+                <p class="small muted" style="margin-top:8px">
+                    @if($video->hasVideo())
+                        Đây là <strong>bản xem trước mô phỏng</strong> (dịch vụ làm phim Mock) dựng từ kịch bản — chưa phải file video thật.
+                    @else
+                        Bản xem trước storyboard từ kịch bản. Video chưa được làm.
+                    @endif
+                </p>
+            @endif
+        </div>
+        <div class="card">
+            <h2>Bài đăng fanpage</h2>
+            <div class="fb-post">
+                <div class="fb-head"><div class="fb-avatar">{{ mb_substr($video->socialAccount?->name ?? 'F', 0, 1) }}</div>
+                    <div><strong>{{ $video->socialAccount?->name ?? 'Chưa chọn fanpage' }}</strong><div class="small muted">{{ $video->published_at ? $video->published_at->format('d/m/Y H:i') : 'Bản nháp' }} · 🌐</div></div></div>
+                <div class="fb-caption">{{ $video->caption }}</div>
+                @if($video->hashtags)<div class="fb-tags">{{ implode(' ', $video->hashtags) }}</div>@endif
+            </div>
+            <p class="small muted">{{ mb_strlen($video->fullCaption()) }} ký tự</p>
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <h2>{{ $s['title'] ?: $video->title }}</h2>
+            @if($s['logline'])<p><em>{{ $s['logline'] }}</em></p>@endif
+            <p class="small muted">{{ count($scenes) }} cảnh · tổng {{ $fmt($total) }}
+                @if(abs($total - $video->duration_seconds) > 15) · <span style="color:var(--warning)">lệch so với yêu cầu {{ $fmt($video->duration_seconds) }}</span>@endif
+                @if($s['music']) · 🎵 {{ $s['music'] }}@endif</p>
+            @if($s['notes'])
+                <div class="alert alert-ai"><strong>Biên kịch lưu ý người duyệt:</strong>
+                    <ul class="clean">@foreach($s['notes'] as $n)<li>{{ $n }}</li>@endforeach</ul></div>
+            @endif
+            <div class="table-wrap">
+            <table class="scene-table">
+                <thead><tr><th>Cảnh</th><th>Hình ảnh</th><th>Lời thoại</th><th>Chữ trên màn hình</th></tr></thead>
+                <tbody>
+                @php $t = 0; @endphp
+                @foreach($scenes as $i => $sc)
+                    <tr>
+                        <td><strong>#{{ $i + 1 }}</strong><div class="small muted">{{ $fmt($t) }}–{{ $fmt($t += $sc['duration_seconds']) }}</div></td>
+                        <td>{{ $sc['visual'] }}<div class="small muted" title="Prompt gửi dịch vụ làm phim AI">🎬 {{ $sc['video_prompt'] }}</div></td>
+                        <td>{{ $sc['voiceover'] }}</td>
+                        <td>{{ $sc['on_screen_text'] ?: '—' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            </div>
+            @if($s['call_to_action'])<p><strong>Kêu gọi hành động:</strong> {{ $s['call_to_action'] }}</p>@endif
+        </div>
+
+        @if($canProduce && in_array($video->status, ['script_ready', 'changes_requested', 'pending_approval', 'failed'], true))
+        <div class="card">
+            <h2>✨ Nhờ Biên kịch AI viết lại</h2>
+            <form method="POST" action="{{ route('studio.rewrite', $video) }}">
+                @csrf
+                <div class="field"><label for="feedback">Cần sửa gì?</label>
+                    <textarea id="feedback" name="feedback" rows="3" required maxlength="2000" placeholder="VD: Hook mạnh hơn, rút ngắn cảnh 2, caption bớt emoji">{{ old('feedback', $approval?->status === 'changes_requested' ? $approval->events->where('action', 'changes_requested')->last()?->comment : '') }}</textarea></div>
+                <button class="btn btn-secondary">Gửi yêu cầu viết lại</button>
+                @if($video->hasVideo())<span class="small muted">Viết lại kịch bản sẽ cần làm lại phim.</span>@endif
+            </form>
+        </div>
+        @endif
+    </div>
+</div>
+@elseif($video->status === 'failed')
+    <div class="card"><p>Chưa có kịch bản.</p>
+        @if($canProduce)
+            <form method="POST" action="{{ route('studio.rewrite', $video) }}">@csrf
+                <input type="hidden" name="feedback" value="Viết lại kịch bản theo yêu cầu ban đầu.">
+                <button class="btn">Thử viết lại</button></form>
+        @endif
+    </div>
+@endif
+
+<div class="grid grid-2">
+    <div class="card">
+        <h2>Phê duyệt đăng fanpage</h2>
+        @if($approval)
+            <p>Trạng thái: @include('partials.status', ['value' => $approval->status, 'label' => $approval->statusLabel()])
+                @if($approval->decider) · {{ $approval->decider->name }} lúc {{ $approval->decided_at?->format('d/m/Y H:i') }}@endif</p>
+
+            @if($canDecide)
+                <form method="POST" action="{{ route('studio.decide', $video) }}">
+                    @csrf
+                    <div class="field"><label for="comment">Nhận xét (bắt buộc khi từ chối hoặc yêu cầu chỉnh sửa)</label>
+                        <textarea id="comment" name="comment"></textarea></div>
+                    <div class="actions">
+                        <button class="btn btn-success" name="action" value="approve" onclick="return confirm('Duyệt và đăng video này lên fanpage {{ $video->socialAccount?->name }}?')">✓ Duyệt &amp; đăng fanpage</button>
+                        <button class="btn btn-secondary" name="action" value="request_changes">↺ Yêu cầu chỉnh sửa</button>
+                        <button class="btn btn-danger" name="action" value="reject" onclick="return confirm('Từ chối video này?')">✕ Từ chối</button>
+                        <button class="btn btn-secondary" name="action" value="comment">Gửi nhận xét</button>
+                    </div>
+                </form>
+            @elseif($approval->status === 'pending' && (int) $approval->requested_by === $user->id)
+                <p class="muted small">Bạn là người tạo video nên không thể tự duyệt. Hãy nhờ Manager hoặc Người phê duyệt.</p>
+            @endif
+
+            <h3>Lịch sử</h3>
+            <ul class="timeline">
+                @foreach($approval->events as $e)
+                    <li class="small"><strong>{{ $e->actor?->name ?? 'Hệ thống' }}</strong> — {{ $e->actionLabel() }}
+                        @if($e->subject_version)<span class="badge">v{{ $e->subject_version }}</span>@endif
+                        <span class="muted">{{ $e->created_at->format('d/m/Y H:i') }}</span>
+                        @if($e->comment)<br>“{{ $e->comment }}”@endif</li>
+                @endforeach
+            </ul>
+        @else
+            <p class="muted">Video sẽ được gửi duyệt tự động sau khi làm phim xong.</p>
+        @endif
+    </div>
+    <div class="card">
+        <h2>Yêu cầu ban đầu</h2>
+        <p>{!! nl2br(e($video->brief)) !!}</p>
+        @if($video->tone)<p class="small muted">Giọng điệu: {{ $video->tone }}</p>@endif
+        <h3>Lịch sử AI Run</h3>
+        <ul class="timeline">
+            @forelse($video->runs as $r)
+                <li class="small"><a href="{{ route('ai.runs.show', $r) }}">{{ $r->typeLabel() }}</a>
+                    @include('partials.status', ['value' => $r->status, 'label' => $r->statusLabel()])
+                    <span class="muted">{{ $r->model }} · {{ $r->created_at->format('d/m H:i') }}</span></li>
+            @empty
+                <li class="small muted">—</li>
+            @endforelse
+        </ul>
+    </div>
+</div>
+
+<script>
+(() => {
+    const el = document.getElementById('player');
+    if (!el) return;
+    const scenes = JSON.parse(el.dataset.scenes || '[]');
+    if (!scenes.length) return;
+    const total = scenes.reduce((a, s) => a + s.duration_seconds, 0);
+    const palettes = [['#1e3a8a', '#7c3aed'], ['#0f766e', '#0ea5e9'], ['#9a3412', '#f59e0b'], ['#831843', '#ec4899'], ['#14532d', '#84cc16'], ['#312e81', '#06b6d4']];
+    const $ = (c) => el.querySelector(c);
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    let t = 0, playing = false, speed = 1, last = 0;
+
+    function sceneAt(time) {
+        let acc = 0;
+        for (let i = 0; i < scenes.length; i++) { acc += scenes[i].duration_seconds; if (time < acc) return i; }
+        return scenes.length - 1;
+    }
+    function draw() {
+        const i = sceneAt(t), s = scenes[i], [a, b] = palettes[i % palettes.length];
+        $('.pl-bg').style.background = `linear-gradient(160deg, ${a}, ${b})`;
+        $('.pl-visual').textContent = `Cảnh ${i + 1}/${scenes.length}: ${s.visual}`;
+        $('.pl-text').textContent = s.on_screen_text || '';
+        $('.pl-sub').textContent = s.voiceover || '';
+        $('.pl-sub').hidden = !s.voiceover;
+        $('.pl-time').textContent = `${fmt(t)} / ${fmt(total)}`;
+        $('.pl-bar span').style.width = `${(t / total) * 100}%`;
+    }
+    function tick(now) {
+        if (!playing) return;
+        t += ((now - last) / 1000) * speed; last = now;
+        if (t >= total) { t = total; playing = false; $('.pl-play').textContent = '↺ Xem lại'; draw(); return; }
+        draw(); requestAnimationFrame(tick);
+    }
+    $('.pl-play').addEventListener('click', () => {
+        if (t >= total) t = 0;
+        playing = !playing;
+        $('.pl-play').textContent = playing ? '❚❚ Dừng' : '▶ Phát';
+        if (playing) { last = performance.now(); requestAnimationFrame(tick); }
+    });
+    $('.pl-speed').addEventListener('click', () => {
+        speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+        $('.pl-speed').textContent = `x${speed}`;
+    });
+    draw();
+})();
+</script>
+@endsection

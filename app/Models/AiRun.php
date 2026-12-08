@@ -23,10 +23,12 @@ class AiRun extends Model
     public const TYPES = [
         'plan_generation' => 'Lập kế hoạch',
         'plan_revision' => 'Chỉnh sửa kế hoạch',
+        'video_script' => 'Viết kịch bản video',
+        'video_script_revision' => 'Viết lại kịch bản video',
     ];
 
     protected $fillable = [
-        'uuid', 'organization_id', 'type', 'campaign_id', 'ai_plan_id', 'agent_id', 'agent_version',
+        'uuid', 'organization_id', 'type', 'campaign_id', 'ai_plan_id', 'video_project_id', 'agent_id', 'agent_version',
         'provider_id', 'model', 'input_summary', 'output', 'status', 'error_code', 'error_message',
         'input_tokens', 'output_tokens', 'estimated_cost', 'currency', 'requested_by',
         'started_at', 'finished_at',
@@ -50,6 +52,11 @@ class AiRun extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(AiPlan::class, 'ai_plan_id');
+    }
+
+    public function videoProject(): BelongsTo
+    {
+        return $this->belongsTo(VideoProject::class);
     }
 
     public function campaign(): BelongsTo
