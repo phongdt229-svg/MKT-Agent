@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=2';
+import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=3';
+import { THEMES, autoTheme, lookOf, buildDecor, createWeather } from './office-decor.js?v=1';
 
 const root = document.getElementById('office');
 const canvasHost = document.getElementById('office-canvas');
@@ -85,19 +86,22 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 // Bầu trời hoàng hôn phía sau (chuyển màu tím → hồng đào)
-scene.background = canvasTexture(16, 512, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#1e1b4b');
-    g.addColorStop(0.45, '#5b21b6');
-    g.addColorStop(0.75, '#db2777');
-    g.addColorStop(1, '#fdba74');
+const skyCanvas = canvasTexture(16, 512, () => {});
+scene.background = skyCanvas.tex;
+function paintSky(stops) {
+    const { ctx: c, canvas } = skyCanvas;
+    const g = c.createLinearGradient(0, 0, 0, canvas.height);
+    [0, 0.45, 0.75, 1].forEach((o, i) => g.addColorStop(o, stops[i]));
     c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-}).tex;
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    skyCanvas.tex.needsUpdate = true;
+}
+paintSky(lookOf('none').sky);
 scene.fog = new THREE.Fog(0x3b1d6e, 70, 140);
 
 // ---------- Ánh sáng ----------
-scene.add(new THREE.HemisphereLight(0xfff7ed, 0x4c1d95, 1.25));
+const hemi = new THREE.HemisphereLight(0xfff7ed, 0x4c1d95, 1.25);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1e0, 2.4);
 sun.position.set(16, 26, 14);
 sun.castShadow = true;
@@ -223,8 +227,51 @@ const screenTex = canvasTexture(256, 160, (c, w, h) => {
 const room = new THREE.Group();
 scene.add(room);
 let roomKey = '';
+const REC_DEPTH = 16; // chiều sâu dải giải trí ở phía trước
 let gameSpots = []; // điểm chơi/đi dạo của nhân viên rảnh (toạ độ thế giới)
 const W = 52;
+
+// ---------- Chủ đề theo mùa / sự kiện ----------
+const decorHost = new THREE.Group();
+scene.add(decorHost);
+const weather = createWeather(THREE, scene, 52);
+let decorKey = '';
+let decorUpdate = null;
+const themeSelect = document.getElementById('office-theme');
+const themeBadge = document.getElementById('office-theme-badge');
+const THEME_STORE = 'office-theme';
+function themeChoice() {
+    let v = new URLSearchParams(location.search).get('theme');
+    if (!v) { try { v = localStorage.getItem(THEME_STORE); } catch { /* bỏ qua */ } }
+    return v && (v === 'auto' || THEMES[v]) ? v : 'auto';
+}
+function applyTheme() {
+    const choice = themeChoice();
+    const key = choice === 'auto' ? autoTheme() : choice;
+    const k = key + ':' + currentDepth;
+    if (themeSelect) {
+        themeSelect.value = choice;
+        themeSelect.options[0].textContent = `Tự động theo ngày (${THEMES[autoTheme()].label})`;
+    }
+    if (themeBadge) themeBadge.textContent = `${THEMES[key].icon} ${THEMES[key].label}`;
+    if (k === decorKey) return;
+    decorKey = k;
+    decorHost.clear();
+    const look = lookOf(key);
+    paintSky(look.sky);
+    scene.fog.color.setHex(look.fog);
+    hemi.color.setHex(look.hemi[0]);
+    hemi.groundColor.setHex(look.hemi[1]);
+    sun.color.setHex(look.sun);
+    const d = buildDecor({ THREE, mat, glow, mesh, box, cyl, neonSign, canvasTexture, W, REC: REC_DEPTH }, key, currentDepth);
+    decorHost.add(d.group);
+    decorUpdate = d.update;
+    weather.set(key, currentDepth);
+}
+themeSelect?.addEventListener('change', () => {
+    try { localStorage.setItem(THEME_STORE, themeSelect.value); } catch { /* bỏ qua */ }
+    applyTheme();
+});
 
 function buildRoom(D, studio) {
     const key = D + ':' + studio.join(',');
@@ -251,8 +298,8 @@ function buildRoom(D, studio) {
     room.add(floor);
 
     // Thảm phân khu (bo góc, màu pastel)
-    room.add(floorShape(17, D - 8, 1.2, 0xe9d5ff, -15.5, -1));   // Creative Lab
-    room.add(floorShape(17, D - 8, 1.2, 0xccfbf1, 15.5, -1));    // Team Hub
+    room.add(floorShape(17, D - REC_DEPTH - 8, 1.2, 0xe9d5ff, -15.5, -D / 2 + 3 + (D - REC_DEPTH - 8) / 2));   // Creative Lab
+    room.add(floorShape(17, D - REC_DEPTH - 8, 1.2, 0xccfbf1, 15.5, -D / 2 + 3 + (D - REC_DEPTH - 8) / 2));    // Team Hub
     room.add(floorShape(10, 9, 4.4, 0x312e81, 0, -D / 2 + 7.5)); // Strategy Hub
 
     // Tường: tường sau trắng có dải màu thương hiệu, tường bên là kính
@@ -328,39 +375,153 @@ function buildRoom(D, studio) {
         b.scale.set(1, 0.62, 1);
         room.add(b);
     };
-    // Khu giải trí: bàn bóng bàn + máy arcade — nhân viên rảnh ra đây chơi
-    const gz = D / 2 - 4.5;
-    room.add(floorShape(10, 7, 0.6, 0x312e81, -19, gz, 0.02));
+    // ===== Khu giải trí rộng ở phía trước: nhân viên rảnh ra đây chơi =====
+    const rz0 = D / 2 - REC_DEPTH, zc = rz0 + REC_DEPTH / 2 + 0.3;
+    room.add(floorShape(W - 6, REC_DEPTH - 2.2, 1.2, 0x3b3a6e, 0, zc, 0.02));
+    room.add(floorShape(W - 7.4, REC_DEPTH - 3.6, 1.0, 0x4c4a8a, 0, zc, 0.025));
+    const gsign = neonSign('GAME ZONE • CHILL & PLAY', '#22d3ee', 10, 1.3, 'bold 62px "Segoe UI", system-ui, sans-serif');
+    gsign.position.set(0, 4.6, rz0 + 0.7);
+    room.add(gsign);
+    for (const x of [-4.5, 4.5]) room.add(cyl(0.012, 0.012, 1.6, mat(0x111827), x, 5.4, rz0 + 0.7, 6));
+    const fc = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z)); // góc quay để nhìn về (tx,tz); mặc định nhìn -z
+    const spots = [];
+    const spot = (x, z, tx, tz, play) => spots.push({ x, z, face: fc(x, z, tx, tz), play });
+    const legsOf = (g, pts, h, color) => pts.forEach(([lx, lz]) => g.add(cyl(0.05, 0.05, h, mat(color), lx, h / 2, lz, 8)));
+
+    // Bóng bàn
     const pp = new THREE.Group();
     pp.add(box(2.7, 0.08, 1.5, mat(0x1d4ed8, { roughness: 0.4 }), 0, 0.78, 0));
     pp.add(box(0.03, 0.14, 1.5, mat(0xf8fafc), 0, 0.88, 0)); // lưới
     pp.add(box(2.7, 0.01, 0.03, mat(0xf8fafc), 0, 0.825, 0));
-    for (const [lx, lz] of [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]]) pp.add(cyl(0.05, 0.05, 0.76, mat(0x334155), lx, 0.38, lz, 8));
-    pp.position.set(-20, 0, gz);
+    legsOf(pp, [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]], 0.76, 0x334155);
+    pp.position.set(-20, 0, zc);
     room.add(pp);
-    const arcade = new THREE.Group();
-    arcade.add(box(0.9, 1.9, 0.8, mat(0x7c3aed), 0, 0.95, 0));
-    arcade.add(box(0.7, 0.5, 0.05, glow(0x22d3ee, 1.6), 0, 1.45, 0.41));
-    arcade.add(box(0.8, 0.1, 0.5, mat(0x1e1b4b), 0, 0.95, 0.5));
-    arcade.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), glow(0xef4444, 2), -0.15, 1.03, 0.6, false));
-    arcade.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), glow(0xfacc15, 2), 0.15, 1.03, 0.6, false));
-    arcade.position.set(-15.2, 0, gz - 2.2);
-    arcade.rotation.y = -0.5;
-    room.add(arcade);
-    const gsign = neonSign('GAME ZONE', '#22d3ee', 4.6, 1, 'bold 100px "Segoe UI", system-ui, sans-serif');
-    gsign.position.set(-19, 3.2, gz - 3.4);
-    room.add(gsign);
-    gameSpots = [
-        { x: -20, z: gz + 1.35, face: 0, play: 'pingpong' }, { x: -20, z: gz - 1.35, face: Math.PI, play: 'pingpong' },
-        { x: -15.2 + 0.4, z: gz - 2.2 + 1.3, face: 0.5, play: 'arcade' },
-        { x: 21.5, z: D / 2 - 4, face: 0, play: 'chill' }, { x: 19.6, z: D / 2 - 3.2, face: 0, play: 'chill' },
-        { x: -9, z: gz - 1, face: 0, play: 'stroll' }, { x: 8, z: gz - 1, face: 0, play: 'stroll' }, { x: 0, z: 0, face: 0, play: 'stroll' },
-    ];
-    beanBag(21.5, D / 2 - 4, 0xff6b6b); beanBag(19.6, D / 2 - 3.2, 0xfeca57); beanBag(23, D / 2 - 2.4, 0x54a0ff);
+    spot(-20, zc + 1.35, -20, zc, 'pingpong'); spot(-20, zc - 1.35, -20, zc, 'pingpong');
+
+    // Bóng đá bàn
+    const fb = new THREE.Group();
+    fb.add(box(1.6, 0.2, 0.9, mat(0x7c4a21), 0, 0.82, 0));
+    fb.add(box(1.4, 0.02, 0.7, mat(0x16a34a), 0, 0.93, 0));
+    legsOf(fb, [[-0.7, -0.38], [0.7, -0.38], [-0.7, 0.38], [0.7, 0.38]], 0.72, 0x1f2937);
+    [-0.45, -0.15, 0.15, 0.45].forEach((rx, i) => {
+        const rod = cyl(0.014, 0.014, 1.3, mat(0xcbd5e1), rx, 1.0, 0, 8);
+        rod.rotation.x = Math.PI / 2;
+        fb.add(rod);
+        for (const pz of [-0.18, 0.18]) fb.add(box(0.07, 0.16, 0.05, mat(i % 2 ? 0xef4444 : 0x3b82f6), rx, 1.0, pz));
+        fb.add(cyl(0.025, 0.025, 0.12, mat(0x111827), rx, 1.0, 0.68, 8).rotateX(Math.PI / 2));
+    });
+    fb.position.set(-12.5, 0, zc);
+    room.add(fb);
+    spot(-12.5, zc + 1.0, -12.5, zc, 'foosball'); spot(-12.5, zc - 1.0, -12.5, zc, 'foosball');
+
+    // Bi-a
+    const pool = new THREE.Group();
+    pool.add(box(3.0, 0.14, 1.7, mat(0x5b3a1e, { roughness: 0.5 }), 0, 0.84, 0));
+    pool.add(box(2.7, 0.02, 1.4, mat(0x15803d, { roughness: 0.95 }), 0, 0.92, 0));
+    for (const [rw, rd, rx, rz] of [[3.0, 0.14, 0, -0.78], [3.0, 0.14, 0, 0.78], [0.14, 1.7, -1.43, 0], [0.14, 1.7, 1.43, 0]]) pool.add(box(rw, 0.1, rd, mat(0x7c4a21), rx, 0.97, rz));
+    legsOf(pool, [[-1.3, -0.65], [1.3, -0.65], [-1.3, 0.65], [1.3, 0.65]], 0.78, 0x3b2a1e);
+    [0xef4444, 0xfacc15, 0x3b82f6, 0xf97316, 0x8b5cf6, 0x111827, 0xf8fafc].forEach((c, i) => pool.add(mesh(new THREE.SphereGeometry(0.052, 12, 10), mat(c, { roughness: 0.2 }), 0.2 + (i % 3) * 0.11, 0.97, -0.22 + Math.floor(i / 3) * 0.12)));
+    pool.position.set(-3, 0, zc - 1);
+    room.add(pool);
+    spot(-4.2, zc - 1 + 1.3, -4.2, zc - 1, 'pool'); spot(-1.8, zc - 1 - 1.3, -1.8, zc - 1, 'pool');
+
+    // Dãy máy arcade
+    [[-9.2, 0x7c3aed, 0x22d3ee], [-7.9, 0xdb2777, 0xfacc15], [-6.6, 0x0891b2, 0xf472b6], [-5.3, 0x65a30d, 0x60a5fa]].forEach(([ax, body, scr]) => {
+        const ar = new THREE.Group();
+        ar.add(box(0.9, 1.9, 0.8, mat(body), 0, 0.95, 0));
+        ar.add(box(0.7, 0.5, 0.05, glow(scr, 1.6), 0, 1.45, 0.41));
+        ar.add(box(0.8, 0.1, 0.5, mat(0x1e1b4b), 0, 0.95, 0.5));
+        ar.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), glow(0xef4444, 2), -0.15, 1.03, 0.6, false));
+        ar.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), glow(0xfacc15, 2), 0.15, 1.03, 0.6, false));
+        ar.position.set(ax, 0, rz0 + 1.9);
+        room.add(ar);
+        spot(ax, rz0 + 1.9 + 1.1, ax, rz0 + 1.9, 'arcade');
+    });
+
+    // Phi tiêu (tường trái)
+    const dart = new THREE.Group();
+    [[0.4, 0x111827], [0.32, 0xf8fafc], [0.24, 0x16a34a], [0.16, 0xef4444], [0.06, 0x111827]].forEach(([r, c], i) => dart.add(cyl(r, r, 0.04 + i * 0.006, mat(c), 0, 0, 0, 28)));
+    dart.rotation.z = Math.PI / 2;
+    dart.position.set(-W / 2 + 0.3, 1.7, zc + 5);
+    room.add(dart);
+    room.add(box(0.05, 0.012, 1.4, mat(0xfacc15), -W / 2 + 3.6, 0.04, zc + 5));
+    spot(-W / 2 + 3.9, zc + 4.3, -W / 2 + 0.3, zc + 5, 'dart'); spot(-W / 2 + 3.9, zc + 5.8, -W / 2 + 0.3, zc + 5, 'dart');
+
+    // Ném rổ (tường phải)
+    const hoop = new THREE.Group();
+    hoop.add(box(0.08, 1.1, 1.6, mat(0xf8fafc, { transparent: true, opacity: 0.85 }), 0, 0, 0));
+    hoop.add(box(0.09, 0.45, 0.6, mat(0xef4444), 0, -0.1, 0));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 8, 24), mat(0xf97316));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(-0.4, -0.3, 0);
+    hoop.add(rim);
+    const net = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.15, 0.3, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xf8fafc, wireframe: true }));
+    net.position.set(-0.4, -0.46, 0);
+    hoop.add(net);
+    hoop.position.set(W / 2 - 0.5, 3.5, zc - 4);
+    room.add(hoop);
+    const court = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.0, 40, 1, 0, Math.PI), mat(0xfacc15));
+    court.rotation.x = -Math.PI / 2; court.rotation.z = Math.PI / 2;
+    court.position.set(W / 2 - 2.5, 0.04, zc - 4);
+    room.add(court);
+    spot(W / 2 - 5, zc - 4, W / 2 - 0.9, zc - 4, 'shoot'); spot(W / 2 - 5, zc - 2.4, W / 2 - 0.9, zc - 4, 'shoot');
+
+    // Phòng console: TV + sofa
+    const tv = new THREE.Group();
+    tv.add(box(3.4, 1.9, 0.12, mat(0x0f172a), 0, 1.7, 0));
+    tv.add(box(3.2, 1.7, 0.02, glow(0x3b82f6, 1.3), 0, 1.7, 0.07));
+    tv.add(box(2.4, 0.5, 0.5, mat(0x1f2937), 0, 0.25, 0.1));
+    tv.position.set(12, 0, zc - 0.8);
+    room.add(tv);
+    const sofa = new THREE.Group();
+    sofa.add(box(4.2, 0.45, 1.2, mat(0x7c3aed), 0, 0.25, 0));
+    sofa.add(box(4.2, 0.85, 0.28, mat(0x6d28d9), 0, 0.7, 0.55));
+    for (const sx of [-2.05, 2.05]) sofa.add(box(0.28, 0.7, 1.2, mat(0x6d28d9), sx, 0.45, 0));
+    sofa.position.set(12, 0, zc + 3.4);
+    room.add(sofa);
+    room.add(box(1.6, 0.35, 0.8, mat(0xf8fafc), 12, 0.18, zc + 1.7));
+    [10.8, 12, 13.2].forEach((sx) => spot(sx, zc + 3.5, sx, zc - 0.8, 'sofa'));
+
+    // Cờ vua
+    const chess = new THREE.Group();
+    chess.add(cyl(0.07, 0.07, 0.7, mat(0x334155), 0, 0.35, 0, 10));
+    chess.add(cyl(0.65, 0.65, 0.05, mat(0xf1f5f9), 0, 0.72, 0, 28));
+    const { tex: chessTex } = canvasTexture(256, 256, (c, w, h) => {
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#78350f' : '#fde68a'; c.fillRect(i * w / 8, j * h / 8, w / 8, h / 8); }
+    });
+    const bd = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshStandardMaterial({ map: chessTex }));
+    bd.rotation.x = -Math.PI / 2; bd.position.y = 0.752;
+    chess.add(bd);
+    for (const [px, pz, c] of [[-0.2, -0.2, 0x111827], [0.2, 0.2, 0xf8fafc], [0.0, -0.2, 0x111827], [-0.2, 0.2, 0xf8fafc]]) chess.add(cyl(0.04, 0.05, 0.12, mat(c), px, 0.82, pz, 10));
+    for (const sx of [-1.05, 1.05]) { chess.add(cyl(0.25, 0.25, 0.46, mat(sx < 0 ? 0xf59e0b : 0x14b8a6), sx, 0.23, 0, 16)); }
+    chess.position.set(4, 0, zc + 4.2);
+    room.add(chess);
+    spot(2.95, zc + 4.2, 4, zc + 4.2, 'chess'); spot(5.05, zc + 4.2, 4, zc + 4.2, 'chess');
+
+    // Quầy cà phê
+    const bar = new THREE.Group();
+    bar.add(box(5, 1.05, 0.8, mat(0x5b3a1e), 0, 0.52, 0));
+    bar.add(box(5.3, 0.07, 1.05, mat(0xf8fafc), 0, 1.08, 0));
+    bar.add(box(0.7, 0.5, 0.5, mat(0xcbd5e1, { metalness: 0.7, roughness: 0.3 }), -1.4, 1.37, 0));
+    bar.add(mesh(new THREE.SphereGeometry(0.05, 8, 8), glow(0x22c55e, 2), -1.4, 1.5, 0.26, false));
+    for (const cx of [0, 0.5, 1.0, 1.6]) bar.add(cyl(0.07, 0.055, 0.14, mat(BRAND[Math.floor(cx * 4 + 1) % BRAND.length]), cx, 1.19, 0.1, 12));
+    bar.position.set(20, 0, rz0 + 1.9);
+    room.add(bar);
+    const csign = neonSign('COFFEE', '#fbbf24', 3, 0.7, 'bold 100px "Segoe UI", system-ui, sans-serif');
+    csign.position.set(20, 2.9, rz0 + 1.55);
+    room.add(csign);
+    spot(18.8, rz0 + 3.2, 18.8, rz0 + 1.9, 'coffee'); spot(21.2, rz0 + 3.2, 21.2, rz0 + 1.9, 'coffee');
+
+    // Ghế lười thư giãn
+    beanBag(21.5, zc + 4.4, 0xff6b6b); beanBag(19.6, zc + 5.4, 0xfeca57); beanBag(23, zc + 5.6, 0x54a0ff);
+    spot(21.5, zc + 4.4, 21.5, zc, 'chill'); spot(19.6, zc + 5.4, 19.6, zc, 'chill'); spot(23, zc + 5.6, 23, zc, 'chill');
+    // điểm đi dạo
+    for (const [sx, sz] of [[-15, zc + 5.5], [-1, zc + 5.5], [8, zc - 4], [-16, zc - 4.5], [0, 0], [-8, 2], [8, 2]]) spots.push({ x: sx, z: sz, face: 0, play: 'stroll' });
+    gameSpots = spots;
 
     // Trường quay (Phòng sản xuất video) ở phía trước, chính giữa
     if (studio.length) {
-        const zs = D / 2 - 6.5;
+        const zs = D / 2 - 6.5 - REC_DEPTH;
         const sw = Math.max(10, studio.length * 4.6 + 2);
         room.add(floorShape(sw + 2, 8.5, 0.6, 0x1f2937, 0, zs + 0.2, 0.02));
         // khung băng dính vàng
@@ -588,7 +749,7 @@ function layout(list) {
     const people = list.filter((m) => m.kind === 'user');
     const cols = 3, dx = 5.4, dz = 5.2;
     const rows = Math.max(Math.ceil(lab.length / cols), Math.ceil(people.length / cols), 2);
-    const depth = Math.max(30, rows * dz + 12 + (studio.length ? 0 : -4));
+    const depth = Math.max(30, rows * dz + 12 + (studio.length ? 0 : -4)) + REC_DEPTH;
     currentDepth = depth;
     buildRoom(depth, studio.map((m) => m.key));
     const z0 = -depth / 2 + 5.5;
@@ -603,7 +764,7 @@ function layout(list) {
     place(lab, -15.5);
     place(people, 15.5);
     if (manager) pos.set(manager.key, new THREE.Vector3(0, 0, -depth / 2 + 7));
-    const zs = depth / 2 - 6.5;
+    const zs = depth / 2 - 6.5 - REC_DEPTH;
     studio.forEach((m, i) => { const v = new THREE.Vector3((i - (studio.length - 1) / 2) * 4.6, 0, zs); v.stagger = i % 2; pos.set(m.key, v); });
     return pos;
 }
@@ -628,6 +789,7 @@ function sync(list) {
         });
         fitCamera();
     }
+    applyTheme();
     list.forEach((m) => applyMember(members.get(m.key), m));
     if (!panelEl.hidden && panelEl.dataset.key) openPanel(panelEl.dataset.key);
 }
@@ -783,21 +945,23 @@ function updateWander(entry, dt, t) {
         }
     }
     // dáng đi / dáng chơi
-    const standing = walking || (w.play && w.play !== 'chill') || (!wantAway && w.away);
-    setLegs(p, walking ? 'walk' : (w.play === 'chill' ? 'sit' : 'stand'), t * 9);
-    // độ cao hông: đứng / ngồi ghế lười / ngồi ghế làm việc
-    const baseY = w.play === 'chill' && !walking ? 0.8 : STAND_Y;
-    p.avatar.position.y = baseY + (walking ? Math.abs(Math.sin(t * 9)) * 0.04 : 0);
+    const PLAYS = {
+        pingpong: { arms: 'pingpong' }, arcade: { arms: 'arcade' }, foosball: { arms: 'foosball' },
+        pool: { arms: 'pool', lean: -0.4 }, dart: { arms: 'dart' }, shoot: { arms: 'shoot' },
+        coffee: { arms: 'coffee' }, stroll: { arms: 'hang' },
+        sofa: { arms: 'arcade', sit: 0.6 }, chess: { arms: 'think', sit: 0.56, lean: -0.15 }, chill: { arms: 'chill', sit: 0.8 },
+    };
+    const pl = walking ? null : PLAYS[w.play];
+    setLegs(p, walking ? 'walk' : (pl?.sit ? 'sit' : 'stand'), t * 9);
+    p.avatar.position.y = (pl?.sit ?? STAND_Y) + (walking ? Math.abs(Math.sin(t * 9)) * 0.04 : 0);
     if (walking) {
         setArms(p, 'walk', t);
-    } else if (w.play === 'pingpong' || w.play === 'arcade') {
+    } else if (pl) {
         p.avatar.rotation.y = w.face;
-        setArms(p, w.play, t, p.phase);
-    } else if (w.play === 'chill') {
-        setArms(p, 'chill', t);
-    } else if (w.play === 'stroll') {
-        setArms(p, 'hang', t);
-        p.head.rotation.y = Math.sin(t * 1.2 + p.phase) * 0.6;
+        p.avatar.rotation.x = pl.lean ?? 0;
+        setArms(p, pl.arms, t, p.phase);
+        if (w.play === 'stroll') p.head.rotation.y = Math.sin(t * 1.2 + p.phase) * 0.6;
+        if (w.play === 'shoot') p.avatar.position.y += Math.max(0, Math.sin(t * 3 + p.phase)) * 0.06;
     } else { setArms(p, 'hang', t); }
     // nhãn tên và vòng trạng thái đi theo nhân vật
     for (const o of [p.tag, p.bubble, p.floorRing, p.ring, p.bulb]) { o.position.x = a.x; o.position.z = a.z; }
@@ -865,6 +1029,9 @@ function animate() {
             p.board.position.y = 2.6 + Math.sin(t * 1.3) * 0.06;
         }
     });
+
+    decorUpdate?.(t);
+    weather.update(dt, t, REDUCED_MOTION);
 
     // hạt ý tưởng bay lên rồi quay lại sàn
     if (!REDUCED_MOTION) {

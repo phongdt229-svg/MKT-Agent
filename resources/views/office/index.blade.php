@@ -7,6 +7,7 @@
     .office-hero h1 .grad { background: linear-gradient(90deg, #ec4899, #8b5cf6 45%, #06b6d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .office-hero p { margin: 4px 0 0; }
     .zone-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .o-theme-badge { font-weight: 700; padding: 4px 12px; border-radius: 999px; background: #fff7ed; color: #9a3412; font-size: 13px; }
     .zone-pills span { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--z); color: #1f2937; font-weight: 600; }
 
     .office-wrap { position: relative; height: calc(100vh - 230px); min-height: 520px; border-radius: 18px; overflow: hidden;
@@ -91,7 +92,22 @@
             <span style="--z:#ccfbf1">👥 Team Hub · Nhân sự</span>
         </div>
     </div>
-    <div class="actions"><a class="btn btn-secondary" href="#office-list">Xem dạng danh sách</a></div>
+    <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span id="office-theme-badge" class="o-theme-badge"></span>
+        <label class="muted" for="office-theme" style="font-size:13px">Chủ đề:</label>
+        <select id="office-theme" aria-label="Chủ đề trang trí văn phòng" style="padding:6px 10px;border-radius:10px;border:1px solid var(--border,#d1d5db)">
+            <option value="auto">Tự động theo ngày</option>
+            <option value="tet">🧧 Tết Nguyên Đán</option>
+            <option value="trungthu">🏮 Tết Trung Thu</option>
+            <option value="christmas">🎄 Giáng sinh</option>
+            <option value="spring">🌸 Mùa xuân</option>
+            <option value="summer">🌴 Mùa hè</option>
+            <option value="autumn">🍂 Mùa thu</option>
+            <option value="winter">⛄ Mùa đông</option>
+            <option value="none">🎨 Mặc định</option>
+        </select>
+        <a class="btn btn-secondary" href="#office-list">Xem dạng danh sách</a>
+    </div>
 </div>
 
 <div class="office-wrap" id="office"
@@ -121,5 +137,5 @@
     </table>
 </div>
 
-<script type="module" src="{{ asset('js/office.js') }}?v=4"></script>
+<script type="module" src="{{ asset('js/office.js') }}?v=12"></script>
 @endsection

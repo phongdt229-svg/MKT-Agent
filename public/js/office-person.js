@@ -216,6 +216,11 @@ export function setArms(p, pose, t = 0, ph = 0) {
         }
         case 'pingpong': set(aR, 1.0 + Math.sin(t * 7 + ph) * 0.45, 0.8, -0.1); set(aL, 0.35, 0.6, 0.15); break;
         case 'arcade': set(aL, 0.85 + Math.sin(t * 12) * 0.06, 0.9, 0.1); set(aR, 0.85 + Math.sin(t * 14) * 0.06, 0.9, -0.1); break;
+        case 'foosball': set(aL, 0.95 + Math.sin(t * 9 + ph) * 0.12, 0.5, 0.1); set(aR, 0.95 + Math.sin(t * 9 + ph + 2) * 0.12, 0.5, -0.1); break;
+        case 'pool': set(aR, 0.85 + Math.sin(t * 1.4 + ph) * 0.06, 1.05, -0.1); set(aL, 1.05, 0.35, 0.22); break;
+        case 'dart': { const k = Math.max(0, Math.sin(t * 2.4 + ph)); set(aR, 1.3 + k * 0.9, 1.8 - k * 1.5, -0.1); set(aL, 0.25, 0.45, 0.1); break; }
+        case 'shoot': set(aL, 2.3 + Math.sin(t * 3 + ph) * 0.5, 0.5, 0.15); set(aR, 2.3 + Math.sin(t * 3 + ph) * 0.5, 0.5, -0.15); break;
+        case 'coffee': set(aR, 0.8, 2.1 + Math.sin(t * 1.2 + ph) * 0.08, -0.1); set(aL, 0.2, 0.4, 0.08); break;
         case 'chill': set(aL, 0.3, 1.1, 0.12); set(aR, 0.3, 1.1, -0.12); break;
         default: set(aL, 0.05, 0.15, 0.05); set(aR, 0.05, 0.15, -0.05);
     }
