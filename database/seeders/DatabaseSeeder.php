@@ -31,12 +31,14 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Tài khoản quản trị riêng cho máy local: khai báo trong .env (không lưu mật khẩu trong mã nguồn).
-        if (($adminEmail = env('DEMO_ADMIN_EMAIL')) && ($adminPassword = env('DEMO_ADMIN_PASSWORD'))) {
-            User::updateOrCreate(
-                ['email' => $adminEmail],
-                ['name' => 'Admin', 'password' => $adminPassword, 'role' => 'admin', 'organization_id' => $org->id, 'is_active' => true],
-            );
+        // Tài khoản quản trị và Manager riêng cho máy local: khai báo trong .env (không lưu mật khẩu trong mã nguồn).
+        foreach (['ADMIN' => ['admin', 'Admin'], 'MANAGER' => ['manager', 'Manager']] as $prefix => [$role, $name]) {
+            if (($email = env("DEMO_{$prefix}_EMAIL")) && ($password = env("DEMO_{$prefix}_PASSWORD"))) {
+                User::updateOrCreate(
+                    ['email' => $email],
+                    ['name' => $name, 'password' => $password, 'role' => $role, 'organization_id' => $org->id, 'is_active' => true],
+                );
+            }
         }
 
         $mock = AiProvider::withoutGlobalScopes()->firstOrCreate(

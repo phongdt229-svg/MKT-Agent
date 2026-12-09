@@ -202,7 +202,7 @@
                     </div>
                 </form>
             @elseif($approval->status === 'pending' && (int) $approval->requested_by === $user->id)
-                <p class="muted small">Bạn là người tạo video nên không thể tự duyệt. Hãy nhờ Manager hoặc Người phê duyệt.</p>
+                @include('partials.self_approval_notice', ['noun' => 'video'])
             @endif
 
             <h3>Lịch sử</h3>
