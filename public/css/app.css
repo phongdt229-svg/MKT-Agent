@@ -200,3 +200,20 @@ details.card summary { cursor: pointer; }
 .seg a:last-child { border-right: 0; }
 .seg a.on { background: var(--primary); color: #fff; }
 tr.total td { font-weight: 600; border-top: 2px solid var(--border); }
+
+/* ── Báo cáo: màu theo hạng mục chi phí ── */
+.chart .cat-plan, .legend i.cat-plan, .cat-card.cat-plan { --cat: #6366f1; }
+.chart .cat-script, .legend i.cat-script, .cat-card.cat-script { --cat: #a855f7; }
+.chart .cat-task, .legend i.cat-task, .cat-card.cat-task { --cat: #14b8a6; }
+.chart .cat-video, .legend i.cat-video, .cat-card.cat-video { --cat: #f59e0b; }
+.chart .cat-other, .legend i.cat-other, .cat-card.cat-other { --cat: #94a3b8; }
+.chart rect[class*="cat-"] { fill: var(--cat); }
+.chart .col:hover rect[class*="cat-"] { filter: brightness(.9); }
+.legend i[class*="cat-"] { background: var(--cat); }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.cat-card { border-top: 4px solid var(--cat); margin: 0; }
+.cat-card .cat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cat-card .cat-name { font-weight: 600; }
+.cat-card .cat-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: color-mix(in srgb, var(--cat) 15%, white); }
+.cat-card .value { font-size: 24px; font-weight: 700; margin: 8px 0 2px; }
+.cat-card .share-bar span { background: var(--cat); }

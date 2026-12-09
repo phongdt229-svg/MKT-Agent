@@ -41,9 +41,10 @@
             @if($h > 0 && ! empty($p['parts']))
                 @php $acc = 0; @endphp
                 @foreach($p['parts'] as $k => $part)
-                    @if($part > 0)
-                        @php $ph = ($part / $niceMax) * $plotH; $py = $base - (($acc + $part) / $niceMax) * $plotH; $acc += $part; @endphp
-                        <rect class="bar {{ $k ? 'bar-'.($k + 1) : '' }}" x="{{ $x }}" y="{{ $py }}" width="{{ $barW }}" height="{{ $ph }}"/>
+                    @php $pv = is_array($part) ? $part['v'] : $part; $pc = is_array($part) ? $part['c'] : ($k ? 'bar-'.($k + 1) : ''); @endphp
+                    @if($pv > 0)
+                        @php $ph = ($pv / $niceMax) * $plotH; $py = $base - (($acc + $pv) / $niceMax) * $plotH; $acc += $pv; @endphp
+                        <rect class="bar {{ $pc }}" x="{{ $x }}" y="{{ $py }}" width="{{ $barW }}" height="{{ $ph }}"/>
                     @endif
                 @endforeach
             @elseif($h > 0)

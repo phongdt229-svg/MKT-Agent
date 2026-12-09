@@ -86,7 +86,15 @@ class FeatureDemoSeeder extends Seeder
                 'models' => ['qwen2.5'], 'enabled' => false, 'created_by' => $this->u['admin']->id],
         );
 
-        return ['mock' => $mock, 'claude' => $claude, 'ollama' => $ollama];
+        // Google Gemini: dùng GEMINI_API_KEY trong .env; chỉ bật khi đã có key
+        $gemini = AiProvider::withoutGlobalScopes()->firstOrCreate(
+            ['organization_id' => $this->org->id, 'name' => 'Google Gemini'],
+            ['type' => 'gemini', 'default_model' => 'gemini-4-hydrogen',
+                'models' => ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+                'enabled' => (bool) config('ai.gemini.api_key'), 'timeout_seconds' => 180, 'created_by' => $this->u['admin']->id],
+        );
+
+        return ['mock' => $mock, 'claude' => $claude, 'ollama' => $ollama, 'gemini' => $gemini];
     }
 
     private function agents(array $p): void

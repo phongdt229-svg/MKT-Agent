@@ -156,6 +156,47 @@ class GeminiVideoTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_contains($r->body(), 'file_url'));
     }
 
+    /** Biên kịch AI viết kịch bản bằng Gemini (cổng tương thích OpenAI), dùng chung GEMINI_API_KEY. */
+    public function test_script_writer_can_use_gemini_with_shared_env_key(): void
+    {
+        config(['ai.gemini.api_key' => 'env-gemini-key', 'studio.video.driver' => 'mock', 'studio.video.mock_render_seconds' => 0]);
+        $provider = \App\Models\AiProvider::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'name' => 'Google Gemini', 'type' => 'gemini',
+            'default_model' => 'gemini-4-hydrogen', 'enabled' => true,
+        ]);
+        Agent::withoutGlobalScopes()->where('code', 'script_writer')->update(['provider_id' => $provider->id, 'model' => null]);
+
+        $script = ['title' => 'Quà Tết An Khang', 'logline' => 'Món quà ý nghĩa', 'caption' => 'Tết này tặng gì?', 'hashtags' => ['#Tet'],
+            'scenes' => [['duration_seconds' => 8, 'visual' => 'Gia đình quây quần', 'voiceover' => 'Tết đến rồi', 'on_screen_text' => 'TẾT 2027']]];
+        Http::fake(['generativelanguage.googleapis.com/v1beta/openai/chat/completions' => Http::response([
+            'model' => 'gemini-4-hydrogen',
+            'choices' => [['message' => ['role' => 'assistant', 'content' => json_encode($script, JSON_UNESCAPED_UNICODE)], 'finish_reason' => 'stop']],
+            'usage' => ['prompt_tokens' => 4000, 'completion_tokens' => 1500, 'total_tokens' => 7500], // 2000 token "suy nghĩ"
+        ])]);
+
+        $video = $this->createVideo();
+
+        $this->assertSame('Quà Tết An Khang', $video->script['title'], (string) $video->last_error);
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+            && $r->hasHeader('Authorization', 'Bearer env-gemini-key')
+            && $r['model'] === 'gemini-4-hydrogen');
+
+        $run = \App\Models\AiRun::withoutGlobalScopes()->where('video_project_id', $video->id)->firstOrFail();
+        $this->assertSame('gemini-4-hydrogen', $run->model);
+        $this->assertSame(4000, $run->input_tokens);
+        $this->assertSame(3500, $run->output_tokens); // 1500 + 2000 token suy nghĩ (vẫn bị tính phí)
+        $this->assertEqualsWithDelta((4000 * 1.5 + 3500 * 7.5) / 1e6, (float) $run->estimated_cost, 0.000001);
+        $this->assertSame('dùng GEMINI_API_KEY trong .env', $provider->maskedKey());
+    }
+
+    public function test_gemini_flash_price_changes_on_2027_01_01(): void
+    {
+        $this->travelTo('2026-12-31 12:00');
+        $this->assertSame(0.0045, \App\Services\Ai\ProviderManager::estimateCost('gemini-3.8-flash', 1000, 1000));
+        $this->travelTo('2027-01-01 00:01');
+        $this->assertSame(0.009, \App\Services\Ai\ProviderManager::estimateCost('gemini-3.8-flash', 1000, 1000));
+    }
+
     public function test_budget_limit_blocks_before_any_request(): void
     {
         $this->fakeGemini();

@@ -29,11 +29,19 @@ class OpenAiCompatibleAdapter implements ProviderAdapter
         ]));
 
         $data = $response->json();
+        $input = data_get($data, 'usage.prompt_tokens');
+        $output = data_get($data, 'usage.completion_tokens');
+        // Một số provider (vd. Gemini) không tính token "suy nghĩ" vào completion_tokens nhưng vẫn tính phí:
+        // phần chênh của total_tokens được cộng vào token đầu ra để ước tính chi phí không bị thiếu.
+        $total = data_get($data, 'usage.total_tokens');
+        if ($input !== null && $output !== null && $total !== null && $total > $input + $output) {
+            $output += $total - $input - $output;
+        }
 
         return new GenerateResponse(
             text: (string) data_get($data, 'choices.0.message.content', ''),
-            inputTokens: data_get($data, 'usage.prompt_tokens'),
-            outputTokens: data_get($data, 'usage.completion_tokens'),
+            inputTokens: $input,
+            outputTokens: $output,
             model: data_get($data, 'model'),
             stopReason: data_get($data, 'choices.0.finish_reason'),
         );
@@ -47,17 +55,27 @@ class OpenAiCompatibleAdapter implements ProviderAdapter
         return 'Kết nối thành công.'.($ids ? ' Model khả dụng: '.$ids : '');
     }
 
+    protected function baseUrl(AiProvider $provider): ?string
+    {
+        return $provider->base_url;
+    }
+
+    protected function apiKey(AiProvider $provider): ?string
+    {
+        return $provider->api_key;
+    }
+
     private function http(AiProvider $provider): PendingRequest
     {
-        if (! $provider->base_url) {
+        if (! $base = $this->baseUrl($provider)) {
             throw new ProviderException('Provider chưa có Base URL.', 'MISSING_CONFIGURATION');
         }
-        if (! $provider->api_key) {
+        if (! $key = $this->apiKey($provider)) {
             throw new ProviderException('Provider chưa được cấu hình API key.', 'MISSING_CREDENTIAL');
         }
 
-        return Http::baseUrl(rtrim($provider->base_url, '/'))
-            ->withToken($provider->api_key)
+        return Http::baseUrl(rtrim($base, '/'))
+            ->withToken($key)
             ->acceptJson()
             ->timeout($provider->timeout_seconds ?: config('ai.timeout'))
             ->retry(config('ai.max_retries'), 1000, fn ($e) => $e instanceof ConnectionException

@@ -13,16 +13,17 @@
                 @foreach(config('ai.provider_types') as $k => $v)<option value="{{ $k }}" @selected(old('type', $provider->type) === $k)>{{ $v }}</option>@endforeach
             </select></div>
         <div class="field"><label for="base_url">Base URL</label><input id="base_url" type="url" name="base_url" value="{{ old('base_url', $provider->base_url) }}" placeholder="để trống với Anthropic">
-            <div class="hint">Bắt buộc với OpenAI-compatible (vd: https://api.example.com/v1).</div></div>
+            <div class="hint">Bắt buộc với OpenAI-compatible (vd: https://api.example.com/v1). Để trống với Anthropic và Google Gemini.</div></div>
         <div class="field"><label for="default_model">Model mặc định *</label><input id="default_model" type="text" name="default_model" value="{{ old('default_model', $provider->default_model) }}" required>
-            <div class="hint">Claude: claude-opus-5-5 (mặc định), claude-sonnet-5-5, claude-haiku-5-5</div></div>
+            <div class="hint">Claude: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 · Gemini: gemini-4-hydrogen, gemini-4-neon, gemini-4-carbon, gemini-3.8-flash, gemini-3.5-flash-lite</div></div>
         <div class="field"><label for="models">Model khác được phép</label><input id="models" type="text" name="models" value="{{ old('models', implode(', ', $provider->models ?? [])) }}"></div>
         <div class="field"><label for="timeout_seconds">Timeout (giây)</label><input id="timeout_seconds" type="number" min="5" max="900" name="timeout_seconds" value="{{ old('timeout_seconds', $provider->timeout_seconds) }}"></div>
     </div>
     <div class="field">
         <label for="api_key">API key</label>
         <input id="api_key" type="password" name="api_key" value="" autocomplete="new-password" placeholder="{{ $provider->exists && $provider->hasApiKey() ? 'Đã lưu '.$provider->maskedKey().' — để trống nếu không đổi' : 'Nhập API key' }}">
-        <div class="hint">Được mã hóa khi lưu, không hiển thị lại và không ghi vào log. Nhập giá trị mới để thay (rotate) key.</div>
+        <div class="hint">Được mã hóa khi lưu, không hiển thị lại và không ghi vào log. Nhập giá trị mới để thay (rotate) key.
+            Với Google Gemini có thể để trống để dùng <code>GEMINI_API_KEY</code> trong <code>.env</code> (chung key với làm phim).</div>
     </div>
     <div class="field"><label class="checkbox"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $provider->enabled))> Cho phép sử dụng</label></div>
     <div class="actions">

@@ -116,6 +116,7 @@ class StudioService
         $project = VideoProject::withoutGlobalScopes()->findOrFail($run->video_project_id);
         $agent = Agent::withoutGlobalScopes()->with('provider')->find($run->agent_id);
         $run->update(['status' => 'running', 'started_at' => now()]);
+        $response = null;
 
         try {
             if (! $agent || ! $agent->isUsable()) {
@@ -136,12 +137,12 @@ class StudioService
                 report($e);
                 $e = new ProviderException('Lỗi hệ thống khi viết kịch bản.', 'INTERNAL_ERROR');
             }
-            DB::transaction(function () use ($run, $project, $e) {
+            DB::transaction(function () use ($run, $project, $e, $response) {
                 $run->update([
                     'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
                     'finished_at' => now(), 'error_code' => $e->errorCode,
                     'error_message' => mb_substr($e->getMessage(), 0, 1000),
-                ]);
+                ] + ProviderManager::usageFields($run, $response));
                 $project->update([
                     'status' => $project->script ? 'script_ready' : 'failed',
                     'last_error' => 'Viết kịch bản thất bại: '.$e->getMessage(),
@@ -155,6 +156,8 @@ class StudioService
         DB::transaction(function () use ($run, $project, $response, $script, &$render) {
             $run->refresh();
             if ($run->status === 'cancelled') {
+                $run->update(ProviderManager::usageFields($run, $response));
+
                 return;
             }
             $run->update([

@@ -109,6 +109,7 @@ class AgentExecutionService
         $agent = Agent::withoutGlobalScopes()->with('provider')->find($run->agent_id);
         $previous = TaskDeliverable::where('task_id', $task->id)->orderByDesc('version')->first();
         $run->update(['status' => 'running', 'started_at' => now()]);
+        $response = null;
 
         try {
             if (! $agent || ! $agent->isUsable()) {
@@ -128,12 +129,12 @@ class AgentExecutionService
                 report($e);
                 $e = new ProviderException('Lỗi hệ thống khi Agent thực hiện nhiệm vụ.', 'INTERNAL_ERROR');
             }
-            DB::transaction(function () use ($run, $task, $e) {
+            DB::transaction(function () use ($run, $task, $e, $response) {
                 $run->update([
                     'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
                     'finished_at' => now(), 'error_code' => $e->errorCode,
                     'error_message' => mb_substr($e->getMessage(), 0, 1000),
-                ]);
+                ] + ProviderManager::usageFields($run, $response));
                 $task->update(['execution_status' => 'failed']);
             });
 
@@ -143,6 +144,8 @@ class AgentExecutionService
         DB::transaction(function () use ($run, $task, $response, $result, $agent) {
             $run->refresh();
             if ($run->status === 'cancelled') {
+                $run->update(ProviderManager::usageFields($run, $response));
+
                 return;
             }
             $run->update([

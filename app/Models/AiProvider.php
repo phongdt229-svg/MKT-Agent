@@ -51,7 +51,14 @@ class AiProvider extends Model
 
     public function maskedKey(): string
     {
-        return $this->api_key_last4 ? '••••••••'.$this->api_key_last4 : '(chưa cấu hình)';
+        if ($this->api_key_last4) {
+            return '••••••••'.$this->api_key_last4;
+        }
+        if ($this->type === 'gemini') { // Gemini có thể dùng chung GEMINI_API_KEY trong .env
+            return config('ai.gemini.api_key') ? 'dùng GEMINI_API_KEY trong .env' : '(chưa có GEMINI_API_KEY trong .env)';
+        }
+
+        return '(chưa cấu hình)';
     }
 
     public function typeLabel(): string

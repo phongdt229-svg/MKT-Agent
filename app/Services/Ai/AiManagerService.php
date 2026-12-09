@@ -138,6 +138,7 @@ class AiManagerService
 
         $run->update(['status' => 'running', 'started_at' => now()]);
 
+        $response = null;
         try {
             if (! $agent || ! $agent->isUsable()) {
                 throw new ProviderException('Agent AI Manager hoặc Provider của nó đã bị tắt.', 'AGENT_UNAVAILABLE');
@@ -158,12 +159,12 @@ class AiManagerService
             $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
             $content = PlanNormalizer::fromText($response->text, $allowedAgents->pluck('code')->all());
         } catch (ProviderException $e) {
-            $this->failRun($run, $plan, $e);
+            $this->failRun($run, $plan, $e, $response);
 
             return;
         } catch (\Throwable $e) {
             report($e); // chi tiết chỉ vào log máy chủ; người dùng thấy thông điệp an toàn
-            $this->failRun($run, $plan, new ProviderException('Lỗi hệ thống khi xử lý AI Run.', 'INTERNAL_ERROR'));
+            $this->failRun($run, $plan, new ProviderException('Lỗi hệ thống khi xử lý AI Run.', 'INTERNAL_ERROR'), $response);
 
             return;
         }
@@ -171,7 +172,9 @@ class AiManagerService
         DB::transaction(function () use ($run, $plan, $response, $content) {
             $run->refresh();
             if ($run->status === 'cancelled') {
-                return; // bị hủy trong lúc chạy: bỏ kết quả
+                $run->update(ProviderManager::usageFields($run, $response)); // bỏ kết quả nhưng vẫn ghi token đã tốn
+
+                return;
             }
 
             $run->update([
@@ -189,15 +192,15 @@ class AiManagerService
         });
     }
 
-    private function failRun(AiRun $run, AiPlan $plan, ProviderException $e): void
+    private function failRun(AiRun $run, AiPlan $plan, ProviderException $e, ?GenerateResponse $response = null): void
     {
-        DB::transaction(function () use ($run, $plan, $e) {
+        DB::transaction(function () use ($run, $plan, $e, $response) {
             $run->update([
                 'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
                 'finished_at' => now(),
                 'error_code' => $e->errorCode,
                 'error_message' => mb_substr($e->getMessage(), 0, 1000),
-            ]);
+            ] + ProviderManager::usageFields($run, $response));
             $this->restorePlanAfterFailedRun($plan, 'AI chỉnh sửa thất bại: '.$e->getMessage());
         });
     }

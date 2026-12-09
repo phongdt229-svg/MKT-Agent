@@ -74,7 +74,7 @@ class UsageReportAndDemoTest extends TestCase
         $this->get('/reports/usage?preset=12m&group=day')->assertOk()->assertSee('gộp theo tháng');
 
         $csv = $this->get('/reports/usage/export?preset=30d')->streamedContent();
-        $this->assertSame(2, substr_count($csv, 'Làm phim AI'));
+        $this->assertSame(2, substr_count($csv, 'Làm phim AI (cảnh'));
     }
 
     public function test_demo_seeder_builds_every_feature_and_is_rerunnable(): void

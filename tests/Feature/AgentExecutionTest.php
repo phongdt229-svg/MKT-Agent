@@ -88,6 +88,39 @@ class AgentExecutionTest extends TestCase
         $this->get(route('tasks.show', ['task' => $task, 'v' => 1]))->assertOk();
     }
 
+    /** AI đã trả lời (đã tính tiền) nhưng nội dung hỏng → run lỗi nhưng token & chi phí vẫn được ghi để báo cáo đúng. */
+    public function test_tokens_are_recorded_even_when_ai_output_is_unusable(): void
+    {
+        $this->app->instance(\App\Services\Ai\Adapters\MockAdapter::class, new class implements \App\Services\Ai\Adapters\ProviderAdapter {
+            public function generate(\App\Models\AiProvider $provider, \App\Services\Ai\GenerateRequest $request): \App\Services\Ai\GenerateResponse
+            {
+                return new \App\Services\Ai\GenerateResponse('', 1200, 800, 'claude-sonnet-5-5');
+            }
+
+            public function healthCheck(\App\Models\AiProvider $provider): string
+            {
+                return 'ok';
+            }
+        });
+        Agent::withoutGlobalScopes()->where('code', 'content_writer')->update(['model' => 'claude-sonnet-5-5']);
+        $task = $this->agentTask();
+
+        $this->actingAs($this->users['manager'])->post(route('tasks.execute', $task));
+
+        $run = AiRun::withoutGlobalScopes()->where('task_id', $task->id)->firstOrFail();
+        $this->assertSame('failed', $run->status);
+        $this->assertSame(1200, $run->input_tokens);
+        $this->assertSame(800, $run->output_tokens);
+        $this->assertGreaterThan(0, (float) $run->estimated_cost);
+        $this->assertSame('failed', $task->fresh()->execution_status);
+
+        // Báo cáo theo hạng mục: tính vào "Agent làm nhiệm vụ", ghi nhận là lần lỗi vẫn tốn tiền
+        $report = \App\Support\UsageReport::range(\Carbon\CarbonImmutable::today()->subDays(6), \Carbon\CarbonImmutable::today());
+        $this->assertSame(1, $report['categories']['task']['failed']);
+        $this->assertSame((float) round($run->estimated_cost, 4), $report['categories']['task']['wasted']);
+        $this->get('/reports/usage?preset=7d')->assertOk()->assertSee('Agent làm nhiệm vụ')->assertSee('vẫn tốn');
+    }
+
     public function test_permissions_and_business_rules(): void
     {
         $task = $this->agentTask();

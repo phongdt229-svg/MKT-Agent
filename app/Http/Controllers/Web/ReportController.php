@@ -45,7 +45,7 @@ class ReportController extends Controller
         return response()->streamDownload(function () use ($runs, $clips) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM để Excel đọc đúng tiếng Việt
-            fputcsv($out, ['Thời gian', 'Mã run', 'Loại', 'Trạng thái', 'Agent', 'Provider', 'Model', 'Người yêu cầu', 'Chiến dịch', 'Đối tượng', 'Token vào', 'Token ra', 'Chi phí (USD)', 'Thời gian chạy (giây)', 'Giây video']);
+            fputcsv($out, ['Thời gian', 'Mã run', 'Loại', 'Trạng thái', 'Agent', 'Provider', 'Model', 'Người yêu cầu', 'Chiến dịch', 'Đối tượng', 'Token vào', 'Token ra', 'Chi phí (USD)', 'Thời gian chạy (giây)', 'Giây video', 'Hạng mục']);
             $rows = [];
             foreach ($runs as $r) {
                 $rows[] = [
@@ -53,6 +53,7 @@ class ReportController extends Controller
                     $r->agent?->name, $r->provider?->name, $r->model, $r->requester?->name, $r->campaign?->name,
                     $r->plan?->title ?? $r->videoProject?->title,
                     $r->input_tokens, $r->output_tokens, $r->estimated_cost, $r->durationSeconds(), '',
+                    UsageReport::CATEGORIES[UsageReport::categoryOf($r)][0],
                 ];
             }
             foreach ($clips as $c) {
@@ -60,6 +61,7 @@ class ReportController extends Controller
                     $c->created_at->format('Y-m-d H:i:s'), '', 'Làm phim AI (cảnh '.$c->scene.')', 'Đã tạo',
                     '', $c->provider, $c->model.' '.$c->resolution, $c->requester?->name, $c->campaign?->name,
                     $c->videoProject?->title, '', '', $c->cost_usd, '', $c->seconds,
+                    UsageReport::CATEGORIES['video'][0],
                 ];
             }
             usort($rows, fn ($a, $b) => strcmp($a[0], $b[0]));

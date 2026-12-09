@@ -13,12 +13,14 @@
     $short = fn ($x) => $x >= 1_000_000 ? rtrim(rtrim(number_format($x / 1_000_000, 1, ',', '.'), '0'), ',').'M' : ($x >= 1000 ? rtrim(rtrim(number_format($x / 1000, 1, ',', '.'), '0'), ',').'K' : (string) (int) $x);
     $dur = fn ($sec) => $sec >= 3600 ? floor($sec / 3600).' giờ '.floor($sec % 3600 / 60).' phút' : ($sec >= 60 ? floor($sec / 60).' phút '.($sec % 60).' giây' : $sec.' giây');
     $series = $report['series'];
+    $cats = $report['categories'];
     $costPoints = array_map(fn ($d) => [
         'label' => $d['label'],
         'value' => $d['cost'],
-        'parts' => [$d['ai_cost'], $d['video_cost']],
-        'tip' => $d['title'].' — tổng '.$usd($d['cost']).' (AI viết '.$usd($d['ai_cost']).' · làm phim '.$usd($d['video_cost']).')',
+        'parts' => array_values(array_map(fn ($k) => ['v' => $d['cat'][$k], 'c' => 'cat-'.$k], array_keys($cats))),
+        'tip' => $d['title'].' — tổng '.$usd($d['cost']).' ('.implode(' · ', array_map(fn ($k) => $cats[$k]['name'].' '.$usd($d['cat'][$k]), array_keys($cats))).')',
     ], $series);
+    $catTotal = max($report['total_cost'], 0.000001);
     $tokenPoints = array_map(fn ($d) => [
         'label' => $d['label'],
         'value' => $d['input_tokens'] + $d['output_tokens'],
@@ -65,6 +67,30 @@
         <div class="small muted">{{ $v['seconds'] ? $usd($v['cost'] / $v['seconds']).' / giây video' : 'Chưa làm phim bằng AI thật' }}</div></div>
 </div>
 
+<h2 style="margin:6px 0 10px">Chi phí theo hạng mục</h2>
+<div class="cat-grid">
+    @foreach($cats as $k => $c)
+        <div class="card cat-card cat-{{ $k }}">
+            <div class="cat-head"><span class="cat-name">{{ $c['name'] }}</span><span class="cat-icon" aria-hidden="true">{{ $c['icon'] }}</span></div>
+            <div class="value">{{ $usd($c['cost']) }}</div>
+            <div class="small muted">≈ {{ $vnd($c['cost']) }}</div>
+            <div style="margin:8px 0 6px"><span class="share-bar" style="width:100%"><span style="width: {{ round($c['cost'] / $catTotal * 100, 1) }}%"></span></span></div>
+            <div class="small muted">
+                {{ round($c['cost'] / $catTotal * 100) }}% tổng ·
+                @if($k === 'video')
+                    {{ $num($c['count']) }} cảnh · {{ $c['seconds'] ? $dur($c['seconds']) : '0 giây' }}
+                @else
+                    {{ $num($c['count']) }} lần · {{ $short($c['input_tokens'] + $c['output_tokens']) }} token
+                    (vào {{ $short($c['input_tokens']) }} / ra {{ $short($c['output_tokens']) }})
+                @endif
+            </div>
+            @if($c['failed'])
+                <div class="small" style="margin-top:4px;color:var(--warning)">{{ $c['failed'] }} lần lỗi/hủy @if($c['wasted'] > 0)— vẫn tốn {{ $usd($c['wasted']) }}@endif</div>
+            @endif
+        </div>
+    @endforeach
+</div>
+
 <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
         <h2 style="margin:0">Ngân sách AI viết tháng {{ now()->format('m/Y') }}</h2>
@@ -92,7 +118,7 @@
 
 <div class="card chart-card">
     <h2>Chi phí theo {{ $groupName }} (USD)</h2>
-    <div class="legend"><span><i></i>AI viết</span><span><i class="l2"></i>Làm phim AI</span></div>
+    <div class="legend">@foreach($cats as $k => $c)<span><i class="cat-{{ $k }}"></i>{{ $c['name'] }}</span>@endforeach</div>
     @include('reports._bars', ['points' => $costPoints, 'fmt' => fn ($x) => '$'.rtrim(rtrim(number_format($x, 3, ',', '.'), '0'), ','), 'title' => 'Chi phí AI theo '.$groupName])
 </div>
 <div class="grid grid-2">
@@ -109,19 +135,20 @@
 <div class="card table-wrap">
     <h2>Bảng chi phí theo {{ $groupName }}</h2>
     <table>
-        <thead><tr><th>{{ \App\Support\UsageReport::GROUPS[$group] }}</th><th class="num">Lần chạy AI</th><th class="num">Token</th><th class="num">AI viết</th>
-            <th class="num">Cảnh video</th><th class="num">Thời lượng</th><th class="num">Làm phim</th><th class="num">Tổng (USD)</th><th class="num">≈ VND</th></tr></thead>
+        <thead><tr><th>{{ \App\Support\UsageReport::GROUPS[$group] }}</th><th class="num">Token</th>
+            @foreach($cats as $c)<th class="num">{{ $c['icon'] }} {{ $c['name'] }}</th>@endforeach
+            <th class="num">Tổng (USD)</th><th class="num">≈ VND</th></tr></thead>
         <tbody>
         @foreach(array_reverse($series) as $d)
-            <tr><td>{{ $d['title'] }}</td><td class="num">{{ $num($d['runs']) }}</td>
-                <td class="num">{{ $num($d['input_tokens'] + $d['output_tokens']) }}</td><td class="num">{{ $usd($d['ai_cost']) }}</td>
-                <td class="num">{{ $num($d['video_clips']) }}</td><td class="num">{{ $d['video_seconds'] ? $dur($d['video_seconds']) : '—' }}</td>
-                <td class="num">{{ $usd($d['video_cost']) }}</td><td class="num"><strong>{{ $usd($d['cost']) }}</strong></td><td class="num">{{ $vnd($d['cost']) }}</td></tr>
+            <tr><td>{{ $d['title'] }}</td>
+                <td class="num">{{ $num($d['input_tokens'] + $d['output_tokens']) }}</td>
+                @foreach($cats as $k => $c)<td class="num">{{ $d['cat'][$k] > 0 ? $usd($d['cat'][$k]) : '—' }}</td>@endforeach
+                <td class="num"><strong>{{ $usd($d['cost']) }}</strong></td><td class="num">{{ $vnd($d['cost']) }}</td></tr>
         @endforeach
         </tbody>
-        <tfoot><tr class="total"><td>Tổng</td><td class="num">{{ $num($s['runs']) }}</td><td class="num">{{ $num($s['input_tokens'] + $s['output_tokens']) }}</td>
-            <td class="num">{{ $usd($s['cost']) }}</td><td class="num">{{ $num($v['clips']) }}</td><td class="num">{{ $v['seconds'] ? $dur($v['seconds']) : '—' }}</td>
-            <td class="num">{{ $usd($v['cost']) }}</td><td class="num">{{ $usd($report['total_cost']) }}</td><td class="num">{{ $vnd($report['total_cost']) }}</td></tr></tfoot>
+        <tfoot><tr class="total"><td>Tổng</td><td class="num">{{ $num($s['input_tokens'] + $s['output_tokens']) }}</td>
+            @foreach($cats as $c)<td class="num">{{ $usd($c['cost']) }}</td>@endforeach
+            <td class="num">{{ $usd($report['total_cost']) }}</td><td class="num">{{ $vnd($report['total_cost']) }}</td></tr></tfoot>
     </table>
 </div>
 
@@ -140,22 +167,19 @@
 <h2 style="margin:24px 0 8px">🎬 Chi phí làm phim AI</h2>
 <div class="grid grid-2">
     <div class="card table-wrap">
-        <h2>Theo video</h2>
-        @if($report['video_by_project']->isEmpty())
-            <p class="empty">Chưa có video nào được làm bằng dịch vụ AI thật (Mock không tính phí).</p>
+        <h2>Chi phí trọn gói theo video <span class="small muted">(kịch bản + làm phim)</span></h2>
+        @if($report['video_full_cost']->isEmpty())
+            <p class="empty">Chưa có video nào phát sinh chi phí trong khoảng thời gian này.</p>
         @else
         <table>
-            <thead><tr><th>Video</th><th class="num">Cảnh</th><th class="num">Thời lượng</th><th class="num">Chi phí</th><th class="share">Tỷ trọng</th></tr></thead>
+            <thead><tr><th>Video</th><th class="num">📝 Kịch bản</th><th class="num">🎬 Làm phim</th><th class="num">Tổng</th></tr></thead>
             <tbody>
-            @foreach($report['video_by_project'] as $row)
+            @foreach($report['video_full_cost'] as $row)
                 <tr>
-                    <td>@if($row['project'])<a href="{{ route('studio.show', $row['project']) }}">{{ \Illuminate\Support\Str::limit($row['name'], 40) }}</a>@else{{ $row['name'] }}@endif
-                        <div class="small muted">{{ $row['last_at']?->format('d/m/Y') }}</div></td>
-                    <td class="num">{{ $row['clips'] }}</td>
-                    <td class="num">{{ $dur($row['seconds']) }}</td>
-                    <td class="num"><strong>{{ $usd($row['cost']) }}</strong><div class="small muted">{{ $vnd($row['cost']) }}</div></td>
-                    <td class="share"><span class="share-bar"><span style="width: {{ round($row['cost'] / $vtotal * 100, 1) }}%"></span></span>
-                        <span class="small muted">{{ round($row['cost'] / $vtotal * 100) }}%</span></td>
+                    <td>@if($row['project'])<a href="{{ route('studio.show', $row['project']) }}">{{ \Illuminate\Support\Str::limit($row['name'], 40) }}</a>@else{{ $row['name'] }}@endif</td>
+                    <td class="num">{{ $usd($row['script_cost']) }}<div class="small muted">{{ $row['script_runs'] }} lần · {{ $short($row['script_tokens']) }} token</div></td>
+                    <td class="num">{{ $usd($row['video_cost']) }}<div class="small muted">{{ $row['clips'] }} cảnh · {{ $row['seconds'] ? $dur($row['seconds']) : '—' }}</div></td>
+                    <td class="num"><strong>{{ $usd($row['total']) }}</strong><div class="small muted">{{ $vnd($row['total']) }}</div></td>
                 </tr>
             @endforeach
             </tbody>

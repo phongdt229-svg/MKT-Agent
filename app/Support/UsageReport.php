@@ -37,6 +37,26 @@ class UsageReport
 
     public const GROUPS = ['day' => 'Ngày', 'month' => 'Tháng', 'year' => 'Năm'];
 
+    /** Hạng mục chi phí: [tên, biểu tượng, loại AI Run thuộc hạng mục]. "video" = làm phim AI (tính theo giây). */
+    public const CATEGORIES = [
+        'plan' => ['Lập kế hoạch', '🧭', ['plan_generation', 'plan_revision']],
+        'script' => ['Viết kịch bản video', '📝', ['video_script', 'video_script_revision']],
+        'task' => ['Agent làm nhiệm vụ', '🤖', ['task_execution', 'task_revision']],
+        'video' => ['Làm phim AI', '🎬', []],
+        'other' => ['Khác', '•', []],
+    ];
+
+    public static function categoryOf(AiRun $run): string
+    {
+        foreach (self::CATEGORIES as $key => [, , $types]) {
+            if (in_array($run->type, $types, true)) {
+                return $key;
+            }
+        }
+
+        return 'other';
+    }
+
     /**
      * Báo cáo chi tiết cho trang web: tổng quan, chuỗi theo kỳ (ngày/tháng/năm) và các nhóm.
      * Chi phí gồm 2 phần: AI viết (token) và làm phim AI (tính theo giây video).
@@ -55,6 +75,7 @@ class UsageReport
                 'key' => $key, 'label' => self::bucketLabel($t, $group, false), 'title' => self::bucketLabel($t, $group, true),
                 'runs' => 0, 'input_tokens' => 0, 'output_tokens' => 0, 'ai_cost' => 0.0,
                 'video_clips' => 0, 'video_seconds' => 0, 'video_cost' => 0.0, 'cost' => 0.0,
+                'cat' => array_fill_keys(array_keys(self::CATEGORIES), 0.0),
             ];
         }
         foreach ($runs as $r) {
@@ -64,6 +85,7 @@ class UsageReport
                 $series[$k]['input_tokens'] += (int) $r->input_tokens;
                 $series[$k]['output_tokens'] += (int) $r->output_tokens;
                 $series[$k]['ai_cost'] += (float) $r->estimated_cost;
+                $series[$k]['cat'][self::categoryOf($r)] += (float) $r->estimated_cost;
             }
         }
         foreach ($clips as $c) {
@@ -72,12 +94,14 @@ class UsageReport
                 $series[$k]['video_clips']++;
                 $series[$k]['video_seconds'] += $c->seconds;
                 $series[$k]['video_cost'] += $c->cost_usd;
+                $series[$k]['cat']['video'] += $c->cost_usd;
             }
         }
         foreach ($series as &$row) {
             $row['ai_cost'] = round($row['ai_cost'], 4);
             $row['video_cost'] = round($row['video_cost'], 4);
             $row['cost'] = round($row['ai_cost'] + $row['video_cost'], 4);
+            $row['cat'] = array_map(fn ($v) => round($v, 4), $row['cat']);
         }
         unset($row);
 
@@ -96,6 +120,8 @@ class UsageReport
             'video' => $video,
             'total_cost' => round($summary['cost'] + $video['cost'], 4),
             'series' => array_values($series),
+            'categories' => self::categories($runs, $clips),
+            'video_full_cost' => self::videoFullCost($runs, $clips),
             'video_by_project' => $clips->groupBy(fn (VideoUsage $c) => $c->video_project_id ?? 0)->map(fn (Collection $g) => [
                 'name' => $g->first()->videoProject?->title ?? '(video đã xóa)',
                 'project' => $g->first()->videoProject,
@@ -119,6 +145,65 @@ class UsageReport
                 'video_spent' => round((float) VideoUsage::where('created_at', '>=', now()->startOfMonth())->sum('cost_usd'), 4),
             ],
         ];
+    }
+
+    /** Tổng hợp theo hạng mục; "wasted" = chi phí của các lần lỗi/hủy (AI đã trả lời nên vẫn bị tính phí). */
+    private static function categories(Collection $runs, Collection $clips): array
+    {
+        $out = [];
+        foreach (self::CATEGORIES as $key => [$name, $icon]) {
+            $out[$key] = ['key' => $key, 'name' => $name, 'icon' => $icon, 'count' => 0, 'failed' => 0,
+                'input_tokens' => 0, 'output_tokens' => 0, 'seconds' => 0, 'cost' => 0.0, 'wasted' => 0.0];
+        }
+        foreach ($runs as $r) {
+            $c = &$out[self::categoryOf($r)];
+            $c['count']++;
+            $c['input_tokens'] += (int) $r->input_tokens;
+            $c['output_tokens'] += (int) $r->output_tokens;
+            $c['cost'] += (float) $r->estimated_cost;
+            if (in_array($r->status, ['failed', 'timeout', 'cancelled'], true)) {
+                $c['failed']++;
+                $c['wasted'] += (float) $r->estimated_cost;
+            }
+            unset($c);
+        }
+        $out['video']['count'] = $clips->count();
+        $out['video']['seconds'] = (int) $clips->sum('seconds');
+        $out['video']['cost'] = (float) $clips->sum('cost_usd');
+
+        return collect($out)
+            ->map(fn ($c) => ['cost' => round($c['cost'], 4), 'wasted' => round($c['wasted'], 4)] + $c)
+            ->reject(fn ($c) => $c['key'] === 'other' && $c['count'] === 0)
+            ->all();
+    }
+
+    /** Chi phí trọn gói mỗi video = token viết kịch bản + tiền làm phim. */
+    private static function videoFullCost(Collection $runs, Collection $clips): Collection
+    {
+        $rows = [];
+        foreach ($runs->whereNotNull('video_project_id') as $r) {
+            $row = &$rows[$r->video_project_id];
+            $row ??= ['project' => $r->videoProject, 'script_runs' => 0, 'script_tokens' => 0, 'script_cost' => 0.0, 'clips' => 0, 'seconds' => 0, 'video_cost' => 0.0];
+            $row['script_runs']++;
+            $row['script_tokens'] += (int) $r->input_tokens + (int) $r->output_tokens;
+            $row['script_cost'] += (float) $r->estimated_cost;
+            unset($row);
+        }
+        foreach ($clips->whereNotNull('video_project_id') as $c) {
+            $row = &$rows[$c->video_project_id];
+            $row ??= ['project' => $c->videoProject, 'script_runs' => 0, 'script_tokens' => 0, 'script_cost' => 0.0, 'clips' => 0, 'seconds' => 0, 'video_cost' => 0.0];
+            $row['clips']++;
+            $row['seconds'] += $c->seconds;
+            $row['video_cost'] += $c->cost_usd;
+            unset($row);
+        }
+
+        return collect($rows)->map(fn ($r) => array_merge($r, [
+            'name' => $r['project']?->title ?? '(video đã xóa)',
+            'script_cost' => round($r['script_cost'], 4),
+            'video_cost' => round($r['video_cost'], 4),
+            'total' => round($r['script_cost'] + $r['video_cost'], 4),
+        ]))->sortByDesc('total')->values();
     }
 
     /** @return Collection<int, VideoUsage> */
