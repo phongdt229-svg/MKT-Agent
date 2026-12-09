@@ -90,9 +90,19 @@
 @endif
 
 @if($plan->tasks->isNotEmpty())
+@php
+    $pendingAgentTasks = $plan->tasks->filter(fn ($t) => $t->assignee_type === 'agent' && in_array($t->status, ['todo', 'in_progress'], true) && $t->execution_status === null);
+@endphp
 <div class="card">
-    <h2>Nhiệm vụ chính thức đã tạo</h2>
-    <ul class="clean">@foreach($plan->tasks as $t)<li><a href="{{ route('tasks.show', $t) }}">{{ $t->title }}</a> @include('partials.status', ['value' => $t->status, 'label' => $t->statusLabel()])</li>@endforeach</ul>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <h2 style="margin:0">Nhiệm vụ chính thức đã tạo</h2>
+        @if($user->hasPermission('tasks.manage') && $pendingAgentTasks->isNotEmpty())
+            <form method="POST" action="{{ route('ai.plans.execute', $plan) }}">@csrf
+                <button class="btn" onclick="return confirm('Giao {{ $pendingAgentTasks->count() }} nhiệm vụ cho các Agent thực hiện? Mỗi nhiệm vụ là một lần chạy AI.')">▶ Giao Agent thực hiện {{ $pendingAgentTasks->count() }} nhiệm vụ</button></form>
+        @endif
+    </div>
+    <ul class="clean">@foreach($plan->tasks as $t)<li><a href="{{ route('tasks.show', $t) }}">{{ $t->title }}</a> @include('partials.status', ['value' => $t->status, 'label' => $t->statusLabel()])
+        @if($t->executionLabel())<span class="badge badge-ai">🤖 {{ $t->executionLabel() }}</span>@endif</li>@endforeach</ul>
 </div>
 @endif
 

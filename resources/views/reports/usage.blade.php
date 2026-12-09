@@ -3,22 +3,33 @@
 @section('content')
 @php
     $s = $report['summary'];
+    $v = $report['video'];
     $b = $report['budget'];
-    $usd = fn ($v) => '$'.number_format((float) $v, $v > 0 && $v < 1 ? 4 : 2, ',', '.');
-    $vnd = fn ($v) => number_format((float) $v * $rate, 0, ',', '.').' ₫';
-    $num = fn ($v) => number_format((int) $v, 0, ',', '.');
-    $short = fn ($v) => $v >= 1_000_000 ? rtrim(rtrim(number_format($v / 1_000_000, 1, ',', '.'), '0'), ',').'M' : ($v >= 1000 ? rtrim(rtrim(number_format($v / 1000, 1, ',', '.'), '0'), ',').'K' : (string) (int) $v);
-    $days = $report['by_day'];
+    $group = $report['group'];
+    $groupName = mb_strtolower(\App\Support\UsageReport::GROUPS[$group]);
+    $usd = fn ($x) => '$'.number_format((float) $x, $x > 0 && $x < 1 ? 4 : 2, ',', '.');
+    $vnd = fn ($x) => number_format((float) $x * $rate, 0, ',', '.').' ₫';
+    $num = fn ($x) => number_format((int) $x, 0, ',', '.');
+    $short = fn ($x) => $x >= 1_000_000 ? rtrim(rtrim(number_format($x / 1_000_000, 1, ',', '.'), '0'), ',').'M' : ($x >= 1000 ? rtrim(rtrim(number_format($x / 1000, 1, ',', '.'), '0'), ',').'K' : (string) (int) $x);
+    $dur = fn ($sec) => $sec >= 3600 ? floor($sec / 3600).' giờ '.floor($sec % 3600 / 60).' phút' : ($sec >= 60 ? floor($sec / 60).' phút '.($sec % 60).' giây' : $sec.' giây');
+    $series = $report['series'];
     $costPoints = array_map(fn ($d) => [
-        'label' => \Illuminate\Support\Carbon::parse($d['date'])->format('d/m'),
+        'label' => $d['label'],
         'value' => $d['cost'],
-        'tip' => \Illuminate\Support\Carbon::parse($d['date'])->format('d/m/Y').' — '.$usd($d['cost']).' · '.$d['runs'].' lần chạy',
-    ], $days);
+        'parts' => [$d['ai_cost'], $d['video_cost']],
+        'tip' => $d['title'].' — tổng '.$usd($d['cost']).' (AI viết '.$usd($d['ai_cost']).' · làm phim '.$usd($d['video_cost']).')',
+    ], $series);
     $tokenPoints = array_map(fn ($d) => [
-        'label' => \Illuminate\Support\Carbon::parse($d['date'])->format('d/m'),
+        'label' => $d['label'],
         'value' => $d['input_tokens'] + $d['output_tokens'],
-        'tip' => \Illuminate\Support\Carbon::parse($d['date'])->format('d/m/Y').' — '.$num($d['input_tokens'] + $d['output_tokens']).' token (vào '.$num($d['input_tokens']).' · ra '.$num($d['output_tokens']).')',
-    ], $days);
+        'tip' => $d['title'].' — '.$num($d['input_tokens'] + $d['output_tokens']).' token · '.$d['runs'].' lần chạy',
+    ], $series);
+    $videoPoints = array_map(fn ($d) => [
+        'label' => $d['label'],
+        'value' => $d['video_seconds'],
+        'tip' => $d['title'].' — '.$dur($d['video_seconds']).' video · '.$d['video_clips'].' cảnh · '.$usd($d['video_cost']),
+    ], $series);
+    $range = ['from' => $report['from']->toDateString(), 'to' => $report['to']->toDateString()];
     $query = request()->only(['preset', 'from', 'to']);
     $budgetClass = $b['percent'] === null ? '' : ($b['percent'] >= 100 ? 'crit' : ($b['percent'] >= 80 ? 'warn' : ''));
 @endphp
@@ -26,7 +37,7 @@
 <div class="page-head">
     <div>
         <h1>📊 Token & chi phí AI</h1>
-        <p class="muted">Từ {{ $report['from']->format('d/m/Y') }} đến {{ $report['to']->format('d/m/Y') }} · chi phí ước tính theo bảng giá trong <code>config/ai.php</code>.</p>
+        <p class="muted">Từ {{ $report['from']->format('d/m/Y') }} đến {{ $report['to']->format('d/m/Y') }} · gồm chi phí <strong>AI viết</strong> (theo token) và <strong>làm phim AI</strong> (theo giây video).</p>
     </div>
     <a class="btn btn-secondary" href="{{ route('reports.usage.export', $query) }}">⬇ Xuất CSV</a>
 </div>
@@ -38,24 +49,25 @@
     <form method="GET" action="{{ route('reports.usage') }}" class="inline-form" style="margin-left:auto">
         <label for="from" class="small muted">Từ</label><input id="from" type="date" name="from" value="{{ $report['from']->toDateString() }}">
         <label for="to" class="small muted">đến</label><input id="to" type="date" name="to" value="{{ $report['to']->toDateString() }}">
+        <input type="hidden" name="group" value="{{ $group }}">
         <button class="btn btn-sm {{ $preset === 'custom' ? '' : 'btn-secondary' }}">Xem</button>
     </form>
 </div>
 
 <div class="grid grid-4">
-    <div class="card stat"><div class="label">Tổng chi phí</div><div class="value">{{ $usd($s['cost']) }}</div>
-        <div class="small muted">≈ {{ $vnd($s['cost']) }}</div></div>
-    <div class="card stat"><div class="label">Tổng token</div><div class="value">{{ $short($s['input_tokens'] + $s['output_tokens']) }}</div>
-        <div class="small muted">Vào {{ $num($s['input_tokens']) }} · Ra {{ $num($s['output_tokens']) }}</div></div>
-    <div class="card stat"><div class="label">Lần chạy AI</div><div class="value">{{ $num($s['runs']) }}</div>
-        <div class="small muted">{{ $s['success_rate'] !== null ? $s['success_rate'].'% thành công' : '—' }} · {{ $s['failed'] }} lỗi</div></div>
-    <div class="card stat"><div class="label">Chi phí TB / lần thành công</div><div class="value">{{ $s['avg_cost_per_success'] !== null ? $usd($s['avg_cost_per_success']) : '—' }}</div>
-        <div class="small muted">Thời gian TB {{ $s['avg_duration_seconds'] ?? '—' }} giây</div></div>
+    <div class="card stat"><div class="label">Tổng chi phí</div><div class="value">{{ $usd($report['total_cost']) }}</div>
+        <div class="small muted">≈ {{ $vnd($report['total_cost']) }}</div></div>
+    <div class="card stat"><div class="label">AI viết (token)</div><div class="value">{{ $usd($s['cost']) }}</div>
+        <div class="small muted">{{ $short($s['input_tokens'] + $s['output_tokens']) }} token · {{ $num($s['runs']) }} lần chạy{{ $s['success_rate'] !== null ? ' · '.$s['success_rate'].'% thành công' : '' }}</div></div>
+    <div class="card stat"><div class="label">🎬 Làm phim AI</div><div class="value">{{ $usd($v['cost']) }}</div>
+        <div class="small muted">{{ $dur($v['seconds']) }} video · {{ $num($v['clips']) }} cảnh · {{ $v['videos'] }} video</div></div>
+    <div class="card stat"><div class="label">Chi phí TB / video</div><div class="value">{{ $v['videos'] ? $usd($v['cost'] / $v['videos']) : '—' }}</div>
+        <div class="small muted">{{ $v['seconds'] ? $usd($v['cost'] / $v['seconds']).' / giây video' : 'Chưa làm phim bằng AI thật' }}</div></div>
 </div>
 
 <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">Ngân sách AI tháng {{ now()->format('m/Y') }}</h2>
+        <h2 style="margin:0">Ngân sách AI viết tháng {{ now()->format('m/Y') }}</h2>
         <span><strong>{{ $usd($b['spent']) }}</strong> / {{ $usd($b['limit']) }} @if($b['percent'] !== null)<span class="muted">({{ $b['percent'] }}%)</span>@endif</span>
     </div>
     <div class="meter {{ $budgetClass }}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100, $b['percent'] ?? 0) }}" aria-label="Đã dùng ngân sách tháng">
@@ -64,18 +76,53 @@
         @if($budgetClass === 'crit') ⛔ Đã hết ngân sách: hệ thống sẽ từ chối các lần chạy AI mới đến hết tháng.
         @elseif($budgetClass === 'warn') ⚠️ Đã dùng trên 80% ngân sách tháng.
         @else Khi chạm 100%, hệ thống tự chặn các lần chạy AI mới. @endif
-        Giới hạn: {{ config('ai.max_runs_per_user_per_day') }} lần chạy/người/ngày. Đổi trong <code>.env</code> (<code>AI_MONTHLY_BUDGET_USD</code>).</p>
+        Giới hạn: {{ config('ai.max_runs_per_user_per_day') }} lần chạy/người/ngày (<code>AI_MONTHLY_BUDGET_USD</code>).
+        <br>🎬 Làm phim tháng này: <strong>{{ $usd($b['video_spent']) }}</strong> ≈ {{ $vnd($b['video_spent']) }} — giới hạn riêng mỗi video ${{ number_format((float) config('studio.video.gemini.max_usd_per_video'), 2) }} (<code>GEMINI_VIDEO_MAX_USD</code>).</p>
 </div>
 
+<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <strong>Xem theo:</strong>
+    <nav class="seg" aria-label="Xem theo kỳ">
+        @foreach(\App\Support\UsageReport::GROUPS as $g => $label)
+            <a href="{{ route('reports.usage', $range + ['group' => $g]) }}" class="{{ $group === $g ? 'on' : '' }}" @if($group === $g) aria-current="true" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
+    @if(request('group') === 'day' && $group === 'month')<span class="small muted">Khoảng thời gian dài hơn 92 ngày nên được gộp theo tháng.</span>@endif
+</div>
+
+<div class="card chart-card">
+    <h2>Chi phí theo {{ $groupName }} (USD)</h2>
+    <div class="legend"><span><i></i>AI viết</span><span><i class="l2"></i>Làm phim AI</span></div>
+    @include('reports._bars', ['points' => $costPoints, 'fmt' => fn ($x) => '$'.rtrim(rtrim(number_format($x, 3, ',', '.'), '0'), ','), 'title' => 'Chi phí AI theo '.$groupName])
+</div>
 <div class="grid grid-2">
     <div class="card chart-card">
-        <h2>Chi phí theo ngày (USD)</h2>
-        @include('reports._bars', ['points' => $costPoints, 'fmt' => fn ($v) => '$'.rtrim(rtrim(number_format($v, 3, ',', '.'), '0'), ','), 'title' => 'Chi phí AI theo ngày'])
+        <h2>Token theo {{ $groupName }}</h2>
+        @include('reports._bars', ['points' => $tokenPoints, 'fmt' => $short, 'title' => 'Số token AI theo '.$groupName])
     </div>
     <div class="card chart-card">
-        <h2>Token theo ngày</h2>
-        @include('reports._bars', ['points' => $tokenPoints, 'fmt' => $short, 'title' => 'Số token AI theo ngày'])
+        <h2>Thời lượng video AI theo {{ $groupName }} (giây)</h2>
+        @include('reports._bars', ['points' => $videoPoints, 'fmt' => $short, 'title' => 'Số giây video AI theo '.$groupName])
     </div>
+</div>
+
+<div class="card table-wrap">
+    <h2>Bảng chi phí theo {{ $groupName }}</h2>
+    <table>
+        <thead><tr><th>{{ \App\Support\UsageReport::GROUPS[$group] }}</th><th class="num">Lần chạy AI</th><th class="num">Token</th><th class="num">AI viết</th>
+            <th class="num">Cảnh video</th><th class="num">Thời lượng</th><th class="num">Làm phim</th><th class="num">Tổng (USD)</th><th class="num">≈ VND</th></tr></thead>
+        <tbody>
+        @foreach(array_reverse($series) as $d)
+            <tr><td>{{ $d['title'] }}</td><td class="num">{{ $num($d['runs']) }}</td>
+                <td class="num">{{ $num($d['input_tokens'] + $d['output_tokens']) }}</td><td class="num">{{ $usd($d['ai_cost']) }}</td>
+                <td class="num">{{ $num($d['video_clips']) }}</td><td class="num">{{ $d['video_seconds'] ? $dur($d['video_seconds']) : '—' }}</td>
+                <td class="num">{{ $usd($d['video_cost']) }}</td><td class="num"><strong>{{ $usd($d['cost']) }}</strong></td><td class="num">{{ $vnd($d['cost']) }}</td></tr>
+        @endforeach
+        </tbody>
+        <tfoot><tr class="total"><td>Tổng</td><td class="num">{{ $num($s['runs']) }}</td><td class="num">{{ $num($s['input_tokens'] + $s['output_tokens']) }}</td>
+            <td class="num">{{ $usd($s['cost']) }}</td><td class="num">{{ $num($v['clips']) }}</td><td class="num">{{ $v['seconds'] ? $dur($v['seconds']) : '—' }}</td>
+            <td class="num">{{ $usd($v['cost']) }}</td><td class="num">{{ $usd($report['total_cost']) }}</td><td class="num">{{ $vnd($report['total_cost']) }}</td></tr></tfoot>
+    </table>
 </div>
 
 @php
@@ -87,7 +134,56 @@
         'by_campaign' => 'Theo chiến dịch',
     ];
     $total = max($s['cost'], 0.000001);
+    $vtotal = max($v['cost'], 0.000001);
 @endphp
+
+<h2 style="margin:24px 0 8px">🎬 Chi phí làm phim AI</h2>
+<div class="grid grid-2">
+    <div class="card table-wrap">
+        <h2>Theo video</h2>
+        @if($report['video_by_project']->isEmpty())
+            <p class="empty">Chưa có video nào được làm bằng dịch vụ AI thật (Mock không tính phí).</p>
+        @else
+        <table>
+            <thead><tr><th>Video</th><th class="num">Cảnh</th><th class="num">Thời lượng</th><th class="num">Chi phí</th><th class="share">Tỷ trọng</th></tr></thead>
+            <tbody>
+            @foreach($report['video_by_project'] as $row)
+                <tr>
+                    <td>@if($row['project'])<a href="{{ route('studio.show', $row['project']) }}">{{ \Illuminate\Support\Str::limit($row['name'], 40) }}</a>@else{{ $row['name'] }}@endif
+                        <div class="small muted">{{ $row['last_at']?->format('d/m/Y') }}</div></td>
+                    <td class="num">{{ $row['clips'] }}</td>
+                    <td class="num">{{ $dur($row['seconds']) }}</td>
+                    <td class="num"><strong>{{ $usd($row['cost']) }}</strong><div class="small muted">{{ $vnd($row['cost']) }}</div></td>
+                    <td class="share"><span class="share-bar"><span style="width: {{ round($row['cost'] / $vtotal * 100, 1) }}%"></span></span>
+                        <span class="small muted">{{ round($row['cost'] / $vtotal * 100) }}%</span></td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+        @endif
+    </div>
+    <div class="card table-wrap">
+        <h2>Theo model & độ phân giải</h2>
+        @if($report['video_by_model']->isEmpty())
+            <p class="empty">Chưa có dữ liệu.</p>
+        @else
+        <table>
+            <thead><tr><th>Model</th><th class="num">Cảnh</th><th class="num">Thời lượng</th><th class="num">Chi phí</th><th class="num">USD/giây</th></tr></thead>
+            <tbody>
+            @foreach($report['video_by_model'] as $row)
+                <tr><td><code>{{ $row['name'] }}</code></td><td class="num">{{ $row['clips'] }}</td><td class="num">{{ $dur($row['seconds']) }}</td>
+                    <td class="num"><strong>{{ $usd($row['cost']) }}</strong></td><td class="num">{{ $row['seconds'] ? $usd($row['cost'] / $row['seconds']) : '—' }}</td></tr>
+            @endforeach
+            </tbody>
+        </table>
+        @endif
+        <p class="small muted">Giá làm phim là <strong>ước tính</strong> theo <code>config/studio.php</code> (USD/giây):
+            @foreach(config('studio.video.gemini.usd_per_second') as $res => $p) {{ $res }} ${{ $p }}@if(! $loop->last) ·@endif @endforeach.
+            Đối chiếu hóa đơn thật trên Google AI Studio.</p>
+    </div>
+</div>
+
+<h2 style="margin:24px 0 8px">✍️ Chi phí AI viết (token)</h2>
 <div class="grid grid-2">
     @foreach($tables as $key => $heading)
         <div class="card table-wrap">
@@ -138,23 +234,7 @@
     </div>
 </div>
 
-<details class="card">
-    <summary><strong>Bảng số liệu theo ngày</strong></summary>
-    <div class="table-wrap">
-    <table>
-        <thead><tr><th>Ngày</th><th class="num">Lần chạy</th><th class="num">Token vào</th><th class="num">Token ra</th><th class="num">Chi phí (USD)</th><th class="num">≈ VND</th></tr></thead>
-        <tbody>
-        @foreach(array_reverse($days) as $d)
-            <tr><td>{{ \Illuminate\Support\Carbon::parse($d['date'])->format('d/m/Y') }}</td><td class="num">{{ $d['runs'] }}</td>
-                <td class="num">{{ $num($d['input_tokens']) }}</td><td class="num">{{ $num($d['output_tokens']) }}</td>
-                <td class="num">{{ $usd($d['cost']) }}</td><td class="num">{{ $vnd($d['cost']) }}</td></tr>
-        @endforeach
-        </tbody>
-    </table>
-    </div>
-</details>
-
-<p class="small muted">Bảng giá (USD / 1 triệu token):
+<p class="small muted">Bảng giá AI viết (USD / 1 triệu token):
     @foreach(config('ai.pricing') as $model => $p) <code>{{ $model }}</code> vào ${{ $p['input'] }} · ra ${{ $p['output'] }}@if(! $loop->last);@endif @endforeach.
     Quy đổi VND theo tỷ giá cấu hình {{ number_format($rate, 0, ',', '.') }} ₫/USD (<code>AI_USD_VND_RATE</code>) — chỉ để tham khảo.</p>
 @endsection

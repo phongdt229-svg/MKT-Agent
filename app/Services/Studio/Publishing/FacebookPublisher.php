@@ -9,9 +9,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * Đăng video lên fanpage qua Facebook Graph API (POST /{page-id}/videos với file_url).
+ * Đăng video lên fanpage qua Facebook Graph API (POST /{page-id}/videos).
+ *  - File nằm trên máy chủ này (video do Gemini tạo): upload trực tiếp file (multipart "source")
+ *    tới graph-video.facebook.com — chạy được cả khi app ở localhost, Facebook không cần tải về.
+ *  - Video ở URL công khai bên ngoài: gửi file_url để Facebook tự tải.
  * Cần Page Access Token có quyền pages_manage_posts, pages_read_engagement.
  * Token không bao giờ được ghi vào log hay thông báo lỗi.
  */
@@ -26,11 +30,24 @@ class FacebookPublisher implements Publisher
             );
         }
 
-        $response = $this->send(fn () => $this->client($account)->asForm()->post($this->url($account->page_id.'/videos'), [
-            'file_url' => $project->video_url,
+        $fields = [
             'title' => $project->script['title'] ?? $project->title,
             'description' => $project->fullCaption(),
-        ]));
+        ];
+        $localPath = $this->localPath($project->video_url);
+
+        if ($localPath) {
+            if (filesize($localPath) > 1024 ** 3) {
+                throw new ProviderException('File video lớn hơn 1 GB, vượt giới hạn upload trực tiếp của Facebook.', 'VIDEO_TOO_LARGE');
+            }
+            // Gửi dạng luồng (không nạp cả file vào RAM); Guzzle tự đóng file khi gửi xong
+            $response = $this->send(fn () => $this->client($account)->timeout(config('studio.facebook.upload_timeout', 900))
+                ->attach('source', fopen($localPath, 'r'), basename($localPath), ['Content-Type' => 'video/mp4'])
+                ->post($this->url($account->page_id.'/videos', video: true), $fields));
+        } else {
+            $response = $this->send(fn () => $this->client($account)->asForm()->post($this->url($account->page_id.'/videos'),
+                ['file_url' => $project->video_url] + $fields));
+        }
 
         $id = (string) $response->json('id');
         if ($id === '') {
@@ -58,9 +75,26 @@ class FacebookPublisher implements Publisher
             ->timeout(config('studio.facebook.timeout', 120));
     }
 
-    private function url(string $path): string
+    private function url(string $path, bool $video = false): string
     {
-        return rtrim(config('studio.facebook.graph_url'), '/').'/'.config('studio.facebook.graph_version').'/'.ltrim($path, '/');
+        $base = $video ? config('studio.facebook.graph_video_url') : config('studio.facebook.graph_url');
+
+        return rtrim($base, '/').'/'.config('studio.facebook.graph_version').'/'.ltrim($path, '/');
+    }
+
+    /** Nếu video_url trỏ tới file trong storage/app/public của app này thì trả đường dẫn file trên đĩa. */
+    private function localPath(string $url): ?string
+    {
+        $prefix = rtrim(Storage::disk('public')->url(''), '/').'/';
+        if (! str_starts_with($url, $prefix)) {
+            return null;
+        }
+        $relative = rawurldecode(substr($url, strlen($prefix)));
+        if ($relative === '' || str_contains($relative, '..')) {
+            return null;
+        }
+
+        return Storage::disk('public')->exists($relative) ? Storage::disk('public')->path($relative) : null;
     }
 
     /** @param  callable(): Response  $call */

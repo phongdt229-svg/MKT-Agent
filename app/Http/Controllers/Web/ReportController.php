@@ -18,6 +18,9 @@ class ReportController extends Controller
         'month' => 'Tháng này',
         'last_month' => 'Tháng trước',
         '90d' => '90 ngày',
+        'year' => 'Năm nay',
+        '12m' => '12 tháng',
+        'last_year' => 'Năm trước',
     ];
 
     public function usage(Request $request)
@@ -26,7 +29,7 @@ class ReportController extends Controller
         [$from, $to, $preset] = $this->range($request);
 
         return view('reports.usage', [
-            'report' => UsageReport::range($from, $to),
+            'report' => UsageReport::range($from, $to, $this->group($request, $from, $to)),
             'preset' => $preset,
             'rate' => (float) config('ai.usd_vnd_rate'),
         ]);
@@ -37,21 +40,46 @@ class ReportController extends Controller
         Gate::authorize('reports.view');
         [$from, $to] = $this->range($request);
         $runs = UsageReport::runs($from, $to);
+        $clips = UsageReport::videoUsages($from, $to);
 
-        return response()->streamDownload(function () use ($runs) {
+        return response()->streamDownload(function () use ($runs, $clips) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM để Excel đọc đúng tiếng Việt
-            fputcsv($out, ['Thời gian', 'Mã run', 'Loại', 'Trạng thái', 'Agent', 'Provider', 'Model', 'Người yêu cầu', 'Chiến dịch', 'Đối tượng', 'Token vào', 'Token ra', 'Chi phí (USD)', 'Thời gian chạy (giây)']);
+            fputcsv($out, ['Thời gian', 'Mã run', 'Loại', 'Trạng thái', 'Agent', 'Provider', 'Model', 'Người yêu cầu', 'Chiến dịch', 'Đối tượng', 'Token vào', 'Token ra', 'Chi phí (USD)', 'Thời gian chạy (giây)', 'Giây video']);
+            $rows = [];
             foreach ($runs as $r) {
-                fputcsv($out, [
+                $rows[] = [
                     $r->created_at->format('Y-m-d H:i:s'), $r->uuid, $r->typeLabel(), $r->statusLabel(),
                     $r->agent?->name, $r->provider?->name, $r->model, $r->requester?->name, $r->campaign?->name,
                     $r->plan?->title ?? $r->videoProject?->title,
-                    $r->input_tokens, $r->output_tokens, $r->estimated_cost, $r->durationSeconds(),
-                ]);
+                    $r->input_tokens, $r->output_tokens, $r->estimated_cost, $r->durationSeconds(), '',
+                ];
+            }
+            foreach ($clips as $c) {
+                $rows[] = [
+                    $c->created_at->format('Y-m-d H:i:s'), '', 'Làm phim AI (cảnh '.$c->scene.')', 'Đã tạo',
+                    '', $c->provider, $c->model.' '.$c->resolution, $c->requester?->name, $c->campaign?->name,
+                    $c->videoProject?->title, '', '', $c->cost_usd, '', $c->seconds,
+                ];
+            }
+            usort($rows, fn ($a, $b) => strcmp($a[0], $b[0]));
+            foreach ($rows as $row) {
+                fputcsv($out, $row);
             }
             fclose($out);
         }, 'bao-cao-token-chi-phi-'.$from->format('Ymd').'-'.$to->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Xem theo ngày / tháng / năm. Mặc định tự chọn theo độ dài khoảng thời gian. */
+    private function group(Request $request, CarbonImmutable $from, CarbonImmutable $to): string
+    {
+        $days = $from->diffInDays($to) + 1;
+        $group = $request->query('group');
+        if (! array_key_exists((string) $group, UsageReport::GROUPS)) {
+            $group = $days <= 62 ? 'day' : ($days <= 731 ? 'month' : 'year');
+        }
+
+        return $group === 'day' && $days > 92 ? 'month' : $group; // quá nhiều cột ngày → gộp theo tháng
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: string} */
@@ -64,7 +92,7 @@ class ReportController extends Controller
             try {
                 $from = CarbonImmutable::createFromFormat('Y-m-d', $request->query('from'))->startOfDay();
                 $to = CarbonImmutable::createFromFormat('Y-m-d', $request->query('to'))->startOfDay();
-                if ($from->lte($to) && $from->diffInDays($to) <= 366) {
+                if ($from->lte($to) && $from->diffInDays($to) <= 1830) { // tối đa ~5 năm
                     return [$from, $to, 'custom'];
                 }
             } catch (\Throwable) {
@@ -77,6 +105,9 @@ class ReportController extends Controller
             'month' => [$today->startOfMonth(), $today, $preset],
             'last_month' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()->startOfDay(), $preset],
             '90d' => [$today->subDays(89), $today, $preset],
+            'year' => [$today->startOfYear(), $today, $preset],
+            '12m' => [$today->subMonthsNoOverflow(11)->startOfMonth(), $today, $preset],
+            'last_year' => [$today->subYear()->startOfYear(), $today->subYear()->endOfYear()->startOfDay(), $preset],
             default => [$today->subDays(29), $today, '30d'],
         };
     }

@@ -14,6 +14,7 @@ use App\Models\SocialAccount;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\VideoProject;
+use App\Models\VideoUsage;
 use App\Services\Ai\PlanNormalizer;
 use App\Services\Ai\ProviderManager;
 use Carbon\CarbonInterface;
@@ -49,6 +50,7 @@ class FeatureDemoSeeder extends Seeder
         $this->agents = Agent::withoutGlobalScopes()->where('organization_id', $this->org->id)->get()->keyBy('code');
         $plans = $this->plans();
         $this->runHistory($providers, $plans);
+        $this->videoUsageHistory();
         $this->taskActivity();
         $this->auditLog();
     }
@@ -243,6 +245,40 @@ class FeatureDemoSeeder extends Seeder
     }
 
     /** ~35 ngày lịch sử AI Run (đa model, đa loại) để báo cáo token & chi phí có số liệu. */
+    /** Lịch sử chi phí làm phim mẫu (~14 tháng) để xem báo cáo theo ngày / tháng / năm. */
+    private function videoUsageHistory(): void
+    {
+        if (VideoUsage::withoutGlobalScopes()->where('organization_id', $this->org->id)->where('meta->demo', true)->exists()) {
+            return;
+        }
+        $videos = VideoProject::withoutGlobalScopes()->where('organization_id', $this->org->id)->get();
+        if ($videos->isEmpty()) {
+            return;
+        }
+        $rates = config('studio.video.gemini.usd_per_second');
+        $rows = [];
+        for ($day = 420; $day >= 1; $day--) {
+            if (mt_rand(1, 100) > ($day < 60 ? 45 : 22)) { // càng gần đây càng làm nhiều video
+                continue;
+            }
+            $video = $videos[mt_rand(0, $videos->count() - 1)];
+            $res = mt_rand(1, 10) <= 7 ? '720p' : (mt_rand(0, 1) ? '360p' : '1080p');
+            $at = now()->subDays($day)->setTime(mt_rand(8, 21), mt_rand(0, 59));
+            foreach (range(1, [4, 8, 12][mt_rand(0, 2)]) as $scene) {
+                $sec = mt_rand(6, 12);
+                $rows[] = [
+                    'organization_id' => $this->org->id, 'video_project_id' => $video->id, 'campaign_id' => $video->campaign_id,
+                    'requested_by' => $video->requested_by, 'provider' => 'gemini', 'model' => 'gemini-omni-1.2-flash',
+                    'resolution' => $res, 'scene' => $scene, 'seconds' => $sec, 'cost_usd' => round($sec * $rates[$res], 4),
+                    'meta' => json_encode(['demo' => true]), 'created_at' => $at->copy()->addMinutes($scene * 2),
+                ];
+            }
+        }
+        foreach (array_chunk($rows, 200) as $chunk) {
+            VideoUsage::withoutGlobalScopes()->insert($chunk);
+        }
+    }
+
     private function runHistory(array $providers, array $plans): void
     {
         if (AiRun::withoutGlobalScopes()->where('organization_id', $this->org->id)->where('input_summary->history', true)->exists()) {

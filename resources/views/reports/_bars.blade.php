@@ -1,6 +1,7 @@
 {{--
     Biểu đồ cột một chuỗi, vẽ SVG phía máy chủ (không thư viện JS).
-    $points: list<['label' => string, 'value' => float, 'tip' => string]>
+    $points: list<['label' => string, 'value' => float, 'tip' => string, 'parts' => ?list<float>]>
+             'parts' (tùy chọn): cột chồng, phần 1 màu chính, phần 2 màu cam (.bar-2)
     $fmt: callable(float): string  — định dạng nhãn trục Y
     $title: string (tên biểu đồ, dùng cho aria-label)
 --}}
@@ -37,7 +38,15 @@
         <g class="col">
             <title>{{ $p['tip'] }}</title>
             <rect class="hit" x="{{ $padL + $slot * $i }}" y="{{ $padT }}" width="{{ $slot }}" height="{{ $plotH }}"/>
-            @if($h > 0)
+            @if($h > 0 && ! empty($p['parts']))
+                @php $acc = 0; @endphp
+                @foreach($p['parts'] as $k => $part)
+                    @if($part > 0)
+                        @php $ph = ($part / $niceMax) * $plotH; $py = $base - (($acc + $part) / $niceMax) * $plotH; $acc += $part; @endphp
+                        <rect class="bar {{ $k ? 'bar-'.($k + 1) : '' }}" x="{{ $x }}" y="{{ $py }}" width="{{ $barW }}" height="{{ $ph }}"/>
+                    @endif
+                @endforeach
+            @elseif($h > 0)
                 <path class="bar" d="M{{ $x }},{{ $base }} V{{ $y + $r }} Q{{ $x }},{{ $y }} {{ $x + $r }},{{ $y }} H{{ $x + $barW - $r }} Q{{ $x + $barW }},{{ $y }} {{ $x + $barW }},{{ $y + $r }} V{{ $base }} Z"/>
             @endif
             @if($i % $labelEvery === 0)

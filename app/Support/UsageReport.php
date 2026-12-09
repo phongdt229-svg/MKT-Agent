@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\AiRun;
+use App\Models\VideoUsage;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Collection;
@@ -34,31 +35,77 @@ class UsageReport
         ];
     }
 
-    /** Báo cáo chi tiết cho trang web: tổng quan, theo ngày và các nhóm. */
-    public static function range(CarbonImmutable $from, CarbonImmutable $to): array
-    {
-        $runs = self::runs($from, $to);
+    public const GROUPS = ['day' => 'Ngày', 'month' => 'Tháng', 'year' => 'Năm'];
 
-        $byDay = [];
-        foreach (CarbonPeriod::create($from->startOfDay(), $to->startOfDay()) as $day) {
-            $byDay[$day->toDateString()] = ['date' => $day->toDateString(), 'runs' => 0, 'input_tokens' => 0, 'output_tokens' => 0, 'cost' => 0.0];
+    /**
+     * Báo cáo chi tiết cho trang web: tổng quan, chuỗi theo kỳ (ngày/tháng/năm) và các nhóm.
+     * Chi phí gồm 2 phần: AI viết (token) và làm phim AI (tính theo giây video).
+     */
+    public static function range(CarbonImmutable $from, CarbonImmutable $to, string $group = 'day'): array
+    {
+        $group = array_key_exists($group, self::GROUPS) ? $group : 'day';
+        $runs = self::runs($from, $to);
+        $clips = self::videoUsages($from, $to);
+
+        $series = [];
+        $start = match ($group) { 'year' => $from->startOfYear(), 'month' => $from->startOfMonth(), default => $from->startOfDay() };
+        foreach (CarbonPeriod::create($start, '1 '.$group, $to->startOfDay()) as $t) {
+            $key = self::bucket($t, $group);
+            $series[$key] = [
+                'key' => $key, 'label' => self::bucketLabel($t, $group, false), 'title' => self::bucketLabel($t, $group, true),
+                'runs' => 0, 'input_tokens' => 0, 'output_tokens' => 0, 'ai_cost' => 0.0,
+                'video_clips' => 0, 'video_seconds' => 0, 'video_cost' => 0.0, 'cost' => 0.0,
+            ];
         }
         foreach ($runs as $r) {
-            $d = $r->created_at->toDateString();
-            if (isset($byDay[$d])) {
-                $byDay[$d]['runs']++;
-                $byDay[$d]['input_tokens'] += (int) $r->input_tokens;
-                $byDay[$d]['output_tokens'] += (int) $r->output_tokens;
-                $byDay[$d]['cost'] += (float) $r->estimated_cost;
+            $k = self::bucket($r->created_at, $group);
+            if (isset($series[$k])) {
+                $series[$k]['runs']++;
+                $series[$k]['input_tokens'] += (int) $r->input_tokens;
+                $series[$k]['output_tokens'] += (int) $r->output_tokens;
+                $series[$k]['ai_cost'] += (float) $r->estimated_cost;
             }
         }
+        foreach ($clips as $c) {
+            $k = self::bucket($c->created_at, $group);
+            if (isset($series[$k])) {
+                $series[$k]['video_clips']++;
+                $series[$k]['video_seconds'] += $c->seconds;
+                $series[$k]['video_cost'] += $c->cost_usd;
+            }
+        }
+        foreach ($series as &$row) {
+            $row['ai_cost'] = round($row['ai_cost'], 4);
+            $row['video_cost'] = round($row['video_cost'], 4);
+            $row['cost'] = round($row['ai_cost'] + $row['video_cost'], 4);
+        }
+        unset($row);
 
         $monthSpent = (float) AiRun::where('created_at', '>=', now()->startOfMonth())->sum('estimated_cost');
+        $summary = self::summary($runs);
+        $video = [
+            'cost' => round((float) $clips->sum('cost_usd'), 4),
+            'seconds' => (int) $clips->sum('seconds'),
+            'clips' => $clips->count(),
+            'videos' => $clips->pluck('video_project_id')->filter()->unique()->count(),
+        ];
 
         return [
-            'from' => $from, 'to' => $to,
-            'summary' => self::summary($runs),
-            'by_day' => array_values($byDay),
+            'from' => $from, 'to' => $to, 'group' => $group,
+            'summary' => $summary,
+            'video' => $video,
+            'total_cost' => round($summary['cost'] + $video['cost'], 4),
+            'series' => array_values($series),
+            'video_by_project' => $clips->groupBy(fn (VideoUsage $c) => $c->video_project_id ?? 0)->map(fn (Collection $g) => [
+                'name' => $g->first()->videoProject?->title ?? '(video đã xóa)',
+                'project' => $g->first()->videoProject,
+                'clips' => $g->count(), 'seconds' => (int) $g->sum('seconds'),
+                'cost' => round((float) $g->sum('cost_usd'), 4), 'last_at' => $g->max('created_at'),
+            ])->sortByDesc('cost')->values(),
+            'video_by_model' => $clips->groupBy(fn (VideoUsage $c) => $c->model.' · '.($c->resolution ?? '—'))->map(fn (Collection $g, $name) => [
+                'name' => (string) $name, 'clips' => $g->count(), 'seconds' => (int) $g->sum('seconds'),
+                'cost' => round((float) $g->sum('cost_usd'), 4),
+            ])->sortByDesc('cost')->values(),
             'by_model' => self::groupBy($runs, fn (AiRun $r) => $r->model ?? '—'),
             'by_agent' => self::groupBy($runs, fn (AiRun $r) => $r->agent?->name ?? '(đã xóa)'),
             'by_user' => self::groupBy($runs, fn (AiRun $r) => $r->requester?->name ?? '—'),
@@ -69,8 +116,31 @@ class UsageReport
                 'limit' => (float) config('ai.monthly_budget_usd'),
                 'spent' => round($monthSpent, 4),
                 'percent' => config('ai.monthly_budget_usd') > 0 ? round($monthSpent / config('ai.monthly_budget_usd') * 100, 1) : null,
+                'video_spent' => round((float) VideoUsage::where('created_at', '>=', now()->startOfMonth())->sum('cost_usd'), 4),
             ],
         ];
+    }
+
+    /** @return Collection<int, VideoUsage> */
+    public static function videoUsages(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return VideoUsage::with('videoProject:id,title', 'requester:id,name', 'campaign:id,name')
+            ->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])
+            ->orderBy('created_at')->get();
+    }
+
+    private static function bucket(\DateTimeInterface $t, string $group): string
+    {
+        return $t->format(match ($group) { 'year' => 'Y', 'month' => 'Y-m', default => 'Y-m-d' });
+    }
+
+    private static function bucketLabel(\DateTimeInterface $t, string $group, bool $long): string
+    {
+        return match ($group) {
+            'year' => ($long ? 'Năm ' : '').$t->format('Y'),
+            'month' => ($long ? 'Tháng ' : '').$t->format('m/Y'),
+            default => $t->format($long ? 'd/m/Y' : 'd/m'),
+        };
     }
 
     /** @return Collection<int, AiRun> */

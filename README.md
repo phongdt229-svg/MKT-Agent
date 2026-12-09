@@ -117,3 +117,33 @@ Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMA
 ## Báo cáo token & chi phí
 
 Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
+
+## Agent thực hiện nhiệm vụ (Giai đoạn 6)
+
+- Ở trang nhiệm vụ đã giao cho Agent, bấm **▶ Giao Agent thực hiện**. Agent tạo một **bản nháp kết quả** (Markdown, có phiên bản v1, v2, …), rồi nhiệm vụ chuyển sang *Chờ kiểm tra*.
+- Người có quyền `tasks.manage` có ba lựa chọn:
+  - **Nghiệm thu & hoàn thành**: nhiệm vụ chuyển sang *Hoàn thành*.
+  - **Yêu cầu làm lại** kèm nhận xét: Agent tạo phiên bản mới.
+  - **Sửa kết quả** bằng tay: lưu thành phiên bản mới.
+- Ở trang kế hoạch AI đã duyệt có nút giao **toàn bộ** nhiệm vụ của Agent cùng lúc.
+- Agent chỉ soạn bản nháp. Agent không đăng bài, không gửi email và không chi tiền.
+- API:
+  - `POST /api/v1/tasks/{id}/execute` (body: `feedback` để yêu cầu làm lại)
+  - `GET /api/v1/tasks/{id}/deliverables`
+  - `POST /api/v1/tasks/{id}/deliverable/accept`
+- Cần chạy `php artisan queue:work` để Agent xử lý.
+
+## Làm phim AI bằng Gemini
+
+Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. Mô hình Veo trên Gemini API đã ngừng hoạt động từ 22/10/2026.
+
+1. Dán key vào `.env`: `GEMINI_API_KEY=...`. Tài khoản Google AI Studio phải bật thanh toán, vì gói miễn phí không tạo được video.
+2. Đổi `VIDEO_PROVIDER=gemini`, rồi khởi động lại `php artisan queue:work --timeout=900`.
+3. Mỗi cảnh trong kịch bản được tạo thành một đoạn video 3–15 giây, khung ngang 16:9, có âm thanh và lồng tiếng Việt. Các đoạn được lưu ở `storage/app/public/studio/{id}/v{n}/`.
+4. Nếu máy đã cài **ffmpeg** (`FFMPEG_PATH`), các đoạn sẽ được ghép thành `final.mp4`. Chưa có ffmpeg thì trang video phát lần lượt từng cảnh, nhưng chưa đăng được lên fanpage thật.
+5. Giới hạn chi phí:
+   - `GEMINI_VIDEO_MAX_USD` (mặc định $15 mỗi video): video có chi phí ước tính vượt mức này sẽ không được gửi đi.
+   - `GEMINI_VIDEO_RESOLUTION`: chọn `360p`, `720p`, `1080p` hoặc `4k`.
+6. Nếu lỗi giữa chừng, bấm **Làm lại phim** để làm tiếp từ cảnh bị lỗi. Các cảnh đã xong sẽ không bị tạo lại nên không tốn thêm tiền.
+7. Video vẫn phải được duyệt rồi mới đăng lên fanpage.
+8. Khi đăng lên fanpage thật, app **upload trực tiếp file** lên `graph-video.facebook.com`, nên đăng được ngay cả khi app chạy ở localhost. File tối đa 1 GB. Video nằm ở URL công khai bên ngoài thì vẫn gửi bằng `file_url`.

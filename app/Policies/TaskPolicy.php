@@ -36,6 +36,17 @@ class TaskPolicy
         return $user->hasPermission('tasks.manage');
     }
 
+    /** Giao Agent thực hiện / nghiệm thu kết quả của Agent: người quản lý nhiệm vụ. */
+    public function execute(User $user, Task $task): bool
+    {
+        return $user->hasPermission('tasks.manage') && $task->assignee_type === 'agent';
+    }
+
+    public function review(User $user, Task $task): bool
+    {
+        return $user->hasPermission('tasks.manage');
+    }
+
     public function comment(User $user, Task $task): bool
     {
         return $this->view($user, $task);

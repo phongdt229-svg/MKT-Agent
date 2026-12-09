@@ -38,7 +38,7 @@ class VideoProject extends Model
     protected $fillable = [
         'organization_id', 'campaign_id', 'social_account_id', 'title', 'brief', 'tone',
         'duration_seconds', 'aspect_ratio', 'auto_render', 'status', 'script', 'caption', 'hashtags',
-        'script_version', 'script_source', 'video_provider', 'video_job_ref', 'video_url', 'video_is_mock',
+        'script_version', 'script_source', 'video_provider', 'video_job_ref', 'video_url', 'video_is_mock', 'video_clips', 'video_cost_usd',
         'render_attempts', 'render_started_at', 'rendered_at', 'post_id', 'post_url', 'published_at',
         'last_error', 'requested_by',
     ];
@@ -60,6 +60,8 @@ class VideoProject extends Model
             'hashtags' => 'array',
             'auto_render' => 'boolean',
             'video_is_mock' => 'boolean',
+            'video_clips' => 'array',
+            'video_cost_usd' => 'decimal:4',
             'render_started_at' => 'datetime',
             'rendered_at' => 'datetime',
             'published_at' => 'datetime',

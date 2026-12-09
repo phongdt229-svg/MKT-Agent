@@ -19,12 +19,29 @@ return [
     'max_scenes' => 30,
 
     'video' => [
-        // Dịch vụ tạo video. Hiện có: mock (giả lập). Thêm Veo/Runway/Kling bằng cách
-        // viết class implements App\Services\Studio\Video\VideoGenerator và khai báo ở đây.
+        // Dịch vụ tạo video: mock (giả lập, miễn phí) | gemini (Gemini API, tính phí theo giây).
+        // Thêm dịch vụ khác bằng class implements App\Services\Studio\Video\VideoGenerator.
         'driver' => env('VIDEO_PROVIDER', 'mock'),
         'drivers' => [
             'mock' => App\Services\Studio\Video\MockVideoGenerator::class,
+            'gemini' => App\Services\Studio\Video\GeminiVideoGenerator::class,
         ],
+
+        // Gemini (gemini-omni-1.2-flash): mỗi lần tạo 1 cảnh 3–15 giây, có âm thanh. Chỉ có ở gói trả phí.
+        'gemini' => [
+            'api_key' => env('GEMINI_API_KEY'),
+            'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
+            'model' => env('GEMINI_VIDEO_MODEL', 'gemini-omni-1.2-flash'),
+            'resolution' => env('GEMINI_VIDEO_RESOLUTION', '720p'), // 360p | 720p | 1080p | 4k
+            'timeout' => (int) env('GEMINI_VIDEO_TIMEOUT', 300),    // giây chờ cho 1 cảnh
+            // Chặn chi phí: video vượt giới hạn sẽ không được gửi đi
+            'max_seconds' => (int) env('GEMINI_VIDEO_MAX_SECONDS', 150),
+            'max_usd_per_video' => (float) env('GEMINI_VIDEO_MAX_USD', 15),
+            // Giá ƯỚC TÍNH (USD/giây) — kiểm tra lại trên trang giá của Google AI Studio
+            'usd_per_second' => ['360p' => 0.023, '720p' => 0.07, '1080p' => 0.104, '4k' => 0.209],
+        ],
+        // Đường dẫn ffmpeg để ghép các cảnh thành 1 file (không có thì vẫn xem từng cảnh được)
+        'ffmpeg' => env('FFMPEG_PATH', 'ffmpeg'),
         // Giả lập thời gian render của Mock (giây) để thấy tiến trình
         'mock_render_seconds' => (int) env('VIDEO_MOCK_RENDER_SECONDS', 8),
         'poll_seconds' => (int) env('VIDEO_POLL_SECONDS', 5),
@@ -33,6 +50,9 @@ return [
 
     'facebook' => [
         'graph_url' => env('FACEBOOK_GRAPH_URL', 'https://graph.facebook.com'),
+        // Máy chủ nhận upload file video trực tiếp
+        'graph_video_url' => env('FACEBOOK_GRAPH_VIDEO_URL', 'https://graph-video.facebook.com'),
+        'upload_timeout' => (int) env('FACEBOOK_UPLOAD_TIMEOUT', 900),
         'graph_version' => env('FACEBOOK_GRAPH_VERSION', 'v23.0'),
         'timeout' => (int) env('FACEBOOK_TIMEOUT', 120),
     ],

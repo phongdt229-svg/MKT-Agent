@@ -16,6 +16,7 @@ final class VideoResult
         return new self('processing');
     }
 
+    /** $url null với dịch vụ thật nghĩa là chưa có file ghép — xem từng cảnh trong video_clips. */
     public static function succeeded(?string $url, bool $isMock = false): self
     {
         return new self('succeeded', $url, $isMock);

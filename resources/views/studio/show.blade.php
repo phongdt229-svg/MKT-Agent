@@ -57,7 +57,10 @@
         <div class="small muted">Nếu trạng thái không đổi, hãy đảm bảo queue worker đang chạy: <code>php artisan queue:work</code></div></div>
 @elseif($video->status === 'rendering')
     <div class="alert alert-info" role="status">🎥 Đạo diễn phim AI đang dựng {{ count($scenes) }} cảnh ({{ $fmt($total) }})… Trang tự làm mới.
-        <div class="small muted">Dịch vụ: {{ $video->video_provider }} · đã kiểm tra {{ $video->render_attempts }} lần</div></div>
+        @php $clipState = $video->video_clips; $doneClips = collect($clipState['clips'] ?? [])->where('status', 'done')->count(); @endphp
+        <div class="small muted">Dịch vụ: {{ $video->video_provider }} · đã kiểm tra {{ $video->render_attempts }} lần
+            @if($clipState && $video->video_provider === 'gemini') · đã xong <strong>{{ $doneClips }}/{{ count($clipState['clips'] ?? []) }}</strong> cảnh · chi phí ≈ ${{ number_format($clipState['cost_usd'] ?? 0, 2) }} / ước tính ${{ number_format($clipState['estimate_usd'] ?? 0, 2) }}@endif
+        </div></div>
 @elseif($video->status === 'publishing')
     <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
 @elseif($video->status === 'published')
@@ -83,8 +86,17 @@
     <div>
         <div class="card">
             <h2>Video</h2>
+            @php $clips = collect($video->video_clips['clips'] ?? [])->where('status', 'done')->values(); @endphp
             @if($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
+                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">Gemini · {{ $video->video_clips['resolution'] ?? '' }} · chi phí ước tính ${{ number_format((float) $video->video_cost_usd, 2) }}</p>@endif
+            @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())
+                <div class="player" style="{{ $playerStyle }}"><video id="clipPlayer" src="{{ $clips[0]['url'] }}" controls playsinline preload="metadata" data-clips='@json($clips->pluck('url'))'></video></div>
+                <p class="small muted" style="margin-top:8px">Phát lần lượt {{ $clips->count() }} cảnh (<span id="clipNo">1</span>/{{ $clips->count() }}) ·
+                    chi phí ước tính ${{ number_format((float) $video->video_cost_usd, 2) }}</p>
+                @if($video->video_clips['merge_note'] ?? null)<div class="alert alert-ai small">{{ $video->video_clips['merge_note'] }}</div>@endif
+                <script>(() => { const v = document.getElementById('clipPlayer'); const urls = JSON.parse(v.dataset.clips); let i = 0;
+                    v.addEventListener('ended', () => { if (++i < urls.length) { v.src = urls[i]; v.play(); document.getElementById('clipNo').textContent = i + 1; } }); })();</script>
             @else
                 <div class="player" id="player" style="{{ $playerStyle }}" data-scenes='@json($scenes)' aria-label="Bản xem trước storyboard">
                     @if($video->hasVideo())<span class="pl-badge">MOCK</span>@endif

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CampaignController;
 use App\Http\Controllers\Api\V1\ProviderController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskExecutionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
@@ -30,6 +31,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('tasks/{task}/assign', [TaskController::class, 'assign']);
         Route::post('tasks/{task}/transition', [TaskController::class, 'transition']);
         Route::post('tasks/{task}/comments', [TaskController::class, 'comment']);
+        Route::post('tasks/{task}/execute', [TaskExecutionController::class, 'execute'])->middleware('throttle:ai');
+        Route::get('tasks/{task}/deliverables', [TaskExecutionController::class, 'deliverables']);
+        Route::post('tasks/{task}/deliverable/accept', [TaskExecutionController::class, 'accept']);
 
         // AI Provider & Agent Registry (giai đoạn 4)
         Route::get('providers', [ProviderController::class, 'index']);

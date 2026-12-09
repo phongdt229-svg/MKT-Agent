@@ -108,6 +108,9 @@ class AiManagerService
             if ($plan = $run->plan) {
                 $this->restorePlanAfterFailedRun($plan, 'AI Run đã bị hủy.');
             }
+            if ($task = $run->task) {
+                $task->update(['execution_status' => 'failed']);
+            }
             if ($project = $run->videoProject) {
                 $project->update([
                     'status' => $project->script ? 'script_ready' : 'failed',

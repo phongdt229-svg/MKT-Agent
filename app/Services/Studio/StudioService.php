@@ -281,6 +281,9 @@ class StudioService
                 'video_url' => $result->url, 'video_is_mock' => $result->isMock,
                 'rendered_at' => now(), 'status' => 'pending_approval', 'last_error' => null,
             ]);
+            if ($project->video_cost_usd !== null) {
+                AuditLogger::log('video.rendered', $project, ['provider' => $project->video_provider, 'cost_usd' => (float) $project->video_cost_usd]);
+            }
             $this->submitForApproval($project);
         });
 
@@ -385,8 +388,11 @@ class StudioService
         if (! $account || ! $account->isUsable()) {
             throw new BusinessRuleException('Video chưa chọn fanpage hoặc fanpage đang tắt/thiếu token. Hãy chọn fanpage trước khi duyệt.', 'FANPAGE_UNAVAILABLE', 422);
         }
-        if ($account->isLive() && ($project->video_is_mock || ! $project->video_url)) {
+        if ($account->isLive() && $project->video_is_mock) {
             throw new BusinessRuleException('Fanpage "'.$account->name.'" đăng thật nhưng video chỉ là bản mô phỏng (Mock). Hãy cấu hình dịch vụ làm phim thật hoặc chọn fanpage giả lập.', 'VIDEO_NOT_AVAILABLE', 422);
+        }
+        if ($account->isLive() && ! $project->video_url) {
+            throw new BusinessRuleException('Video gồm nhiều cảnh nhưng chưa được ghép thành 1 file (cần cài ffmpeg rồi bấm "Làm lại phim"). Facebook chỉ nhận 1 file video.', 'VIDEO_NOT_MERGED', 422);
         }
     }
 

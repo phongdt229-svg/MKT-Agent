@@ -57,9 +57,12 @@ class TaskController extends Controller
     public function show(Request $request, Task $task)
     {
         Gate::authorize('view', $task);
-        $task->load('campaign:id,name', 'plan:id,title', 'parent:id,title', 'histories.user:id,name', 'comments.user:id,name', 'creator:id,name');
+        $task->load('campaign:id,name', 'plan:id,title', 'parent:id,title', 'histories.user:id,name', 'comments.user:id,name', 'creator:id,name',
+            'assigneeAgent', 'deliverables.creator:id,name', 'runs');
+        $version = (int) $request->query('v', $task->deliverable_version);
+        $deliverable = $task->deliverables->firstWhere('version', $version) ?? $task->deliverables->first();
 
-        return view('tasks.show', $this->lookups($request) + ['task' => $task]);
+        return view('tasks.show', $this->lookups($request) + ['task' => $task, 'deliverable' => $deliverable]);
     }
 
     public function edit(Request $request, Task $task)

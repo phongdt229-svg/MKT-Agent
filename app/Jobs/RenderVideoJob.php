@@ -13,7 +13,7 @@ class RenderVideoJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 300;
+    public int $timeout = 900; // Gemini có thể mất vài phút cho 1 cảnh
 
     public function __construct(public int $projectId) {}
 

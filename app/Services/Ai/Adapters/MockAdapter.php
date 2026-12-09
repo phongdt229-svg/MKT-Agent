@@ -16,6 +16,14 @@ class MockAdapter implements ProviderAdapter
     {
         $revision = str_contains($request->prompt, 'YÊU CẦU CHỈNH SỬA');
 
+        if ($request->task === 'task_execution') {
+            preg_match('/Mã Agent: ([a-z0-9_]+)/', $request->prompt, $code);
+            preg_match('/"title": ("(?:[^"\\\\]|\\\\.)*")/u', $request->prompt, $title);
+            $taskTitle = isset($title[1]) ? (string) json_decode($title[1]) : 'Nhiệm vụ';
+
+            return $this->respond($request, MockDeliverables::for($code[1] ?? '', $taskTitle, $revision));
+        }
+
         if ($request->task === 'video_script') {
             return $this->respond($request, $this->script($revision));
         }

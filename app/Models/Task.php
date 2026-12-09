@@ -46,7 +46,14 @@ class Task extends Model
         'campaign_id', 'parent_id', 'ai_plan_id', 'title', 'description',
         'assignee_type', 'assignee_id', 'priority', 'status', 'due_at',
         'estimated_minutes', 'requires_deliverable', 'result_summary', 'result_url',
-        'blocked_reason', 'source', 'created_by',
+        'blocked_reason', 'source', 'created_by', 'execution_status', 'deliverable_version',
+    ];
+
+    public const EXECUTION_STATUSES = [
+        'running' => 'Agent đang thực hiện',
+        'awaiting_review' => 'Chờ nghiệm thu kết quả',
+        'accepted' => 'Đã nghiệm thu',
+        'failed' => 'Agent thực hiện lỗi',
     ];
 
     protected function casts(): array
@@ -81,6 +88,26 @@ class Task extends Model
     public function histories(): HasMany
     {
         return $this->hasMany(TaskHistory::class)->latest('id');
+    }
+
+    public function deliverables(): HasMany
+    {
+        return $this->hasMany(TaskDeliverable::class)->orderByDesc('version');
+    }
+
+    public function latestDeliverable(): ?TaskDeliverable
+    {
+        return TaskDeliverable::where('task_id', $this->id)->orderByDesc('version')->first();
+    }
+
+    public function runs(): HasMany
+    {
+        return $this->hasMany(AiRun::class)->latest('id');
+    }
+
+    public function executionLabel(): ?string
+    {
+        return self::EXECUTION_STATUSES[$this->execution_status] ?? null;
     }
 
     public function comments(): HasMany

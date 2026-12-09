@@ -39,7 +39,7 @@ class OfficeController extends Controller
         $openTasks = Task::visibleTo($user)->whereIn('status', ['todo', 'in_progress', 'review', 'blocked'])
             ->with('campaign:id,name')->orderBy('due_at')->get();
 
-        $activeRuns = AiRun::whereIn('status', ['queued', 'running'])->with('plan:id,title', 'videoProject:id,title')->get();
+        $activeRuns = AiRun::whereIn('status', ['queued', 'running'])->with('plan:id,title', 'videoProject:id,title', 'task:id,title')->get();
         $videos = VideoProject::whereIn('status', ['rendering', 'publishing', 'pending_approval'])->orderBy('id')->get(['id', 'title', 'status']);
         $managerCode = config('ai.manager_agent_code');
 
@@ -51,9 +51,14 @@ class OfficeController extends Controller
             $activity = null;
             if ($runs->isNotEmpty()) {
                 $run = $runs->first();
-                $activity = $run->videoProject
-                    ? 'Đang viết kịch bản: '.$run->videoProject->title
-                    : 'Đang lập kế hoạch: '.($run->plan?->title ?? 'yêu cầu mới');
+                $activity = match (true) {
+                    $run->task !== null => 'Đang thực hiện: '.$run->task->title,
+                    $run->videoProject !== null => 'Đang viết kịch bản: '.$run->videoProject->title,
+                    default => 'Đang lập kế hoạch: '.($run->plan?->title ?? 'yêu cầu mới'),
+                };
+                if ($run->task !== null && $a->isUsable()) {
+                    $status = 'working';
+                }
             }
 
             // Phòng sản xuất: Đạo diễn phim AI & Quản lý Fanpage
@@ -75,6 +80,9 @@ class OfficeController extends Controller
             return [
                 'key' => 'agent-'.$a->id,
                 'kind' => 'agent',
+                'code' => $a->code,
+                // Khu làm việc trong văn phòng 3D: trường quay (Phòng sản xuất video) hoặc Creative Lab
+                'zone' => in_array($a->code, [config('studio.script_agent_code'), config('studio.video_agent_code'), config('studio.publisher_agent_code')], true) ? 'studio' : 'lab',
                 'is_manager' => $a->code === $managerCode,
                 'name' => $a->name,
                 'role' => $a->role,
@@ -92,6 +100,8 @@ class OfficeController extends Controller
             return [
                 'key' => 'user-'.$u->id,
                 'kind' => 'user',
+                'code' => null,
+                'zone' => 'team',
                 'is_manager' => false,
                 'name' => $u->name,
                 'role' => $u->roleLabel(),

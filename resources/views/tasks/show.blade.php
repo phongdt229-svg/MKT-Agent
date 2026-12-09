@@ -1,5 +1,8 @@
 @extends('layouts.app')
 @section('title', $task->title)
+@if($task->execution_status === 'running')
+    @push('head')<meta http-equiv="refresh" content="4">@endpush
+@endif
 @section('content')
 <div class="page-head">
     <div>
@@ -7,11 +10,14 @@
         @include('partials.status', ['value' => $task->status, 'label' => $task->statusLabel()])
         @if($task->source === 'ai_plan')<span class="badge badge-ai">Tạo từ kế hoạch AI đã duyệt</span>@endif
         @if($task->isOverdue())<span class="badge badge-red">Quá hạn</span>@endif
+        @if($task->executionLabel())<span class="badge badge-ai">🤖 {{ $task->executionLabel() }}</span>@endif
     </div>
     <div class="actions">
         @can('update', $task)<a class="btn btn-secondary" href="{{ route('tasks.edit', $task) }}">Sửa</a>@endcan
     </div>
 </div>
+
+@include('tasks._execution', ['task' => $task, 'deliverable' => $deliverable])
 
 <div class="grid grid-2">
     <div>

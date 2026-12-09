@@ -42,7 +42,7 @@ class AiPlanController extends Controller
     public function show(Request $request, AiPlan $plan)
     {
         $this->authorizeView($request);
-        $plan->load('campaign:id,name', 'requester:id,name', 'versions.creator:id,name', 'runs', 'tasks:id,ai_plan_id,title,status');
+        $plan->load('campaign:id,name', 'requester:id,name', 'versions.creator:id,name', 'runs', 'tasks:id,ai_plan_id,title,status,assignee_type,execution_status');
         $versionNo = (int) $request->query('version', $plan->current_version);
 
         return view('ai.plan', [

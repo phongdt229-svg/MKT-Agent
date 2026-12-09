@@ -178,3 +178,25 @@ th.share, td.share { width: 120px; white-space: nowrap; }
 .share-bar { display: inline-block; width: 70px; height: 6px; background: #eceff3; border-radius: 3px; vertical-align: middle; margin-right: 4px; overflow: hidden; }
 .share-bar span { display: block; height: 100%; background: var(--primary); }
 details.card summary { cursor: pointer; }
+
+/* ── Agent thực hiện nhiệm vụ ── */
+.exec-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.exec-card { border-left: 4px solid var(--primary); }
+.review-box { margin-top: 16px; padding: 14px; border: 1px dashed #cfd4dc; border-radius: var(--radius); background: #fafbfc; }
+.md-body { line-height: 1.65; overflow-x: auto; }
+.md-body h1 { font-size: 20px; } .md-body h2 { font-size: 17px; margin-top: 18px; } .md-body h3 { font-size: 15px; }
+.md-body table { margin: 8px 0; } .md-body th, .md-body td { border: 1px solid var(--border); }
+.md-body blockquote { margin: 10px 0; padding: 6px 12px; border-left: 3px solid #f59e0b; background: #fffbeb; color: #78350f; }
+.md-body code { background: #f1f3f5; padding: 1px 4px; border-radius: 4px; }
+
+/* ── Báo cáo: cột chồng (AI viết + làm phim) ── */
+.chart .bar-2 { fill: #f59e0b; }
+.chart .col:hover .bar-2 { fill: #d97706; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: -4px 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--primary); }
+.legend i.l2 { background: #f59e0b; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg a { padding: 5px 12px; font-size: 13px; color: inherit; text-decoration: none; border-right: 1px solid var(--border); }
+.seg a:last-child { border-right: 0; }
+.seg a.on { background: var(--primary); color: #fff; }
+tr.total td { font-weight: 600; border-top: 2px solid var(--border); }

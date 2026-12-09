@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\StudioController;
 use App\Http\Controllers\Web\TaskController;
+use App\Http\Controllers\Web\TaskExecutionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +35,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('tasks/{task}/assign', [TaskController::class, 'assign'])->name('tasks.assign');
     Route::post('tasks/{task}/transition', [TaskController::class, 'transition'])->name('tasks.transition');
     Route::post('tasks/{task}/comments', [TaskController::class, 'comment'])->name('tasks.comment');
+
+    // Giai đoạn 6: Agent thực hiện nhiệm vụ
+    Route::post('tasks/{task}/execute', [TaskExecutionController::class, 'execute'])->name('tasks.execute')->middleware('throttle:ai');
+    Route::get('tasks/{task}/deliverable/edit', [TaskExecutionController::class, 'edit'])->name('tasks.deliverable.edit');
+    Route::put('tasks/{task}/deliverable', [TaskExecutionController::class, 'update'])->name('tasks.deliverable.update');
+    Route::post('tasks/{task}/deliverable/accept', [TaskExecutionController::class, 'accept'])->name('tasks.deliverable.accept');
+    Route::post('ai/plans/{plan}/execute-tasks', [TaskExecutionController::class, 'executePlan'])->name('ai.plans.execute')->middleware('throttle:ai');
 
     Route::get('ai', [AiPlanController::class, 'index'])->name('ai.index');
     Route::post('ai/plans', [AiPlanController::class, 'store'])->name('ai.plans.store')->middleware('throttle:ai');

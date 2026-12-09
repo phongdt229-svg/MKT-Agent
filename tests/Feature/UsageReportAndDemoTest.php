@@ -42,6 +42,41 @@ class UsageReportAndDemoTest extends TestCase
         $this->actingAs($this->users['marketer'])->get('/reports/usage')->assertForbidden();
     }
 
+    public function test_report_includes_video_costs_by_day_month_year(): void
+    {
+        $this->setUpOrganization();
+        $video = \App\Models\VideoProject::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'title' => 'Phim Tết', 'brief' => 'b', 'status' => 'pending_approval',
+        ]);
+        foreach ([[0, 10, 0.7], [0, 8, 0.56], [40, 15, 1.05], [400, 10, 0.7]] as [$daysAgo, $sec, $cost]) {
+            \App\Models\VideoUsage::withoutGlobalScopes()->create([
+                'organization_id' => $this->org->id, 'video_project_id' => $video->id, 'provider' => 'gemini',
+                'model' => 'gemini-omni-1.2-flash', 'resolution' => '720p', 'scene' => 1, 'seconds' => $sec,
+                'cost_usd' => $cost, 'created_at' => now()->subDays($daysAgo),
+            ]);
+        }
+        $this->actingAs($this->users['manager']);
+
+        // 30 ngày: 2 cảnh hôm nay = $1,26 · 18 giây
+        $report = \App\Support\UsageReport::range(\Carbon\CarbonImmutable::today()->subDays(29), \Carbon\CarbonImmutable::today());
+        $this->assertSame(1.26, $report['video']['cost']);
+        $this->assertSame(18, $report['video']['seconds']);
+        $this->assertSame(1.26, end($report['series'])['video_cost']);
+        $this->get('/reports/usage?preset=30d')->assertOk()->assertSee('Phim Tết')->assertSee('$1,26')->assertSee('18 giây');
+
+        // Theo tháng (12 tháng) và theo năm (khoảng 2 năm)
+        $this->get('/reports/usage?preset=12m')->assertOk()->assertSee('Bảng chi phí theo tháng')->assertSee('Tháng '.now()->format('m/Y'));
+        $from = now()->subYears(2)->startOfYear()->toDateString();
+        $res = $this->get("/reports/usage?from={$from}&to=".now()->toDateString().'&group=year')->assertOk();
+        $res->assertSee('Bảng chi phí theo năm')->assertSee('Năm '.now()->format('Y'))->assertSee('$3,01'); // tổng cả 4 cảnh
+
+        // Ngày trên khoảng dài → tự gộp theo tháng
+        $this->get('/reports/usage?preset=12m&group=day')->assertOk()->assertSee('gộp theo tháng');
+
+        $csv = $this->get('/reports/usage/export?preset=30d')->streamedContent();
+        $this->assertSame(2, substr_count($csv, 'Làm phim AI'));
+    }
+
     public function test_demo_seeder_builds_every_feature_and_is_rerunnable(): void
     {
         config(['studio.video.mock_render_seconds' => 0]);
