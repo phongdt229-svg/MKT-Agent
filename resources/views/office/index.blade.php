@@ -87,6 +87,7 @@
             <span style="--z:#e9d5ff">🎨 Creative Lab · AI Agent</span>
             <span style="--z:#c7d2fe">🧭 Strategy Hub · AI Manager</span>
             <span style="--z:#fecdd3">🎬 Trường quay · Sản xuất video</span>
+            <span style="--z:#a5f3fc">🎮 Game Zone · Nhân sự rảnh ra chơi</span>
             <span style="--z:#ccfbf1">👥 Team Hub · Nhân sự</span>
         </div>
     </div>
