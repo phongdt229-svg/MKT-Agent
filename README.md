@@ -103,3 +103,17 @@ Menu **🎬 Sản xuất video**. Mỗi video đi qua 4 khâu, mỗi khâu do m�
 4. **Quản lý Fanpage** (`fanpage_manager`) đăng video + caption lên fanpage ngay sau khi được duyệt (không bao giờ đăng trùng).
 
 Fanpage quản lý ở menu **📘 Fanpage**: chế độ *Giả lập* (mặc định) hoặc *Đăng thật* qua Facebook Graph API (cần Page Access Token có quyền `pages_manage_posts`; token được mã hóa). Đăng thật yêu cầu video là file thật, nên chỉ dùng được khi đã cấu hình dịch vụ làm phim thật.
+
+## DB local đầy đủ dữ liệu mẫu
+
+```bash
+php artisan db:seed --class=DemoDataSeeder   # thêm dữ liệu mẫu (chạy lại an toàn, không xóa gì)
+php artisan demo:reset                        # XÓA SẠCH DB rồi tạo lại toàn bộ dữ liệu mẫu (có hỏi xác nhận)
+```
+
+Dữ liệu mẫu bao phủ mọi chức năng: 3 chiến dịch, nhiệm vụ ở mọi trạng thái (kèm bình luận, lịch sử, nhiệm vụ con), kế hoạch AI ở mọi trạng thái, video ở mọi trạng thái, 3 fanpage giả lập, Agent bật/tắt + lịch sử phiên bản, Provider (Mock, Claude, Ollama), ~35 ngày lịch sử AI Run có token & chi phí, Audit Log và một tài khoản bị khóa (`nghiviec@example.com`).
+Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD`.
+
+## Báo cáo token & chi phí
+
+Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
