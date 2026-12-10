@@ -84,6 +84,10 @@ class GeminiVideoGenerator implements VideoGenerator
             if ($clip['status'] === 'generating' && now()->getTimestamp() - ($clip['started_at'] ?? 0) < $cfg['timeout'] + 60) {
                 return VideoResult::processing();
             }
+            // Gemini vừa từ chối vì quá tải → chờ hết thời gian hẹn rồi mới gửi lại
+            if (($clip['retry_after'] ?? 0) > now()->getTimestamp()) {
+                return VideoResult::processing();
+            }
 
             $state['clips'][$i] = ['status' => 'generating', 'started_at' => now()->getTimestamp()] + $clip;
             $project->update(['video_clips' => $state]);
@@ -100,6 +104,15 @@ class GeminiVideoGenerator implements VideoGenerator
                     ? $this->download($uri, $cfg)
                     : $this->generate($this->prompt($project, $scenes[$i] ?? [], $i, count($scenes)), $clip['seconds'], $cfg, $uri);
             } catch (\Throwable $e) {
+                // Quá tải (503) / vượt hạn mức (429): Google từ chối nên chưa tính tiền → tự chờ rồi gửi lại, tối đa 3 lần/cảnh (mỗi lần gửi đều trừ lượt trong ngày).
+                // Không tự gửi lại khi hết giờ chờ (timeout) vì Google có thể vẫn đã tạo và tính tiền cảnh đó.
+                $retries = (int) ($clip['retries'] ?? 0);
+                if ($e instanceof ProviderException && in_array($e->errorCode, ['GEMINI_OVERLOADED', 'GEMINI_RATE_LIMIT'], true) && $retries < 3) {
+                    $state['clips'][$i] = ['status' => 'pending', 'seconds' => $clip['seconds'], 'retries' => $retries + 1, 'retry_after' => now()->getTimestamp() + (int) ($cfg['retry_wait_seconds'] ?? 60)];
+                    $project->update(['video_clips' => $state, 'last_error' => null]);
+
+                    return VideoResult::processing();
+                }
                 // Trả cảnh về "chờ" để lần "Làm lại phim" tiếp tục từ cảnh này
                 $state['clips'][$i] = array_filter(['status' => 'pending', 'seconds' => $clip['seconds'], 'uri' => $uri]);
                 $project->update(['video_clips' => $state]);
@@ -217,7 +230,12 @@ class GeminiVideoGenerator implements VideoGenerator
 
         return match (true) {
             in_array($response->status(), [401, 403], true) => new ProviderException('Key Gemini không hợp lệ, hoặc tài khoản chưa bật thanh toán (tạo video không có ở gói miễn phí). '.$detail, 'GEMINI_AUTH'),
+            $response->status() === 402 => new ProviderException('Tài khoản Gemini đã hết tiền nạp trước (prepay). Vào AI Studio → Billing (ai.studio/projects) nạp thêm rồi bấm "Làm lại phim" (không bị tính tiền cho lần lỗi này). '.$detail, 'GEMINI_NO_CREDIT'),
+            $response->status() === 429 && str_contains($detail, 'Free Tier') => new ProviderException('Key Gemini đang ở gói miễn phí (Free Tier) — gói này không tạo được video. Bật thanh toán trong AI Studio rồi thử lại. '.$detail, 'GEMINI_FREE_TIER'),
+            // Hết lượt trong ngày: gửi lại chỉ phí thêm lượt → không tự thử lại
+            $response->status() === 429 && str_contains($detail, 'per day') => new ProviderException('Đã hết số lượt tạo video Gemini trong ngày của gói hiện tại. Hãy thử lại vào ngày mai (hoặc nâng hạn mức tại ai.dev/rate-limit). '.$detail, 'GEMINI_DAILY_LIMIT'),
             $response->status() === 429 => new ProviderException('Gemini báo vượt hạn mức (429). Thử lại sau ít phút. '.$detail, 'GEMINI_RATE_LIMIT', true),
+            $response->status() === 503 => new ProviderException('Gemini đang quá tải (503), app đã tự thử lại nhiều lần nhưng chưa được. Bấm "Làm lại phim" sau ít phút (không bị tính tiền cho các lần bị từ chối). '.$detail, 'GEMINI_OVERLOADED', true),
             $response->status() === 400 => new ProviderException('Gemini từ chối yêu cầu (400): '.$detail, 'GEMINI_BAD_REQUEST'),
             default => new ProviderException("Gemini báo lỗi HTTP {$response->status()}. {$detail}", 'GEMINI_ERROR', $response->serverError()),
         };

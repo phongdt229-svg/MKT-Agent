@@ -110,4 +110,17 @@ class MagicHourVideoTest extends TestCase
         $this->assertStringContainsString('MAGICHOUR_VIDEO_MAX_CREDITS', (string) $video->last_error);
         Http::assertNothingSent();
     }
+
+    public function test_worker_uses_provider_recorded_when_render_started(): void
+    {
+        Http::fake();
+        $video = $this->createVideo(); // hết credit giả lập không cần: Http::fake() trả 200 rỗng → không có mã video
+        $this->assertSame('magichour', $video->video_provider);
+
+        // Cấu hình .env đổi sau khi bấm "Làm phim" (worker cũ) → vẫn phải dùng dịch vụ đã ghi trên video
+        config(['studio.video.driver' => 'gemini']);
+        $this->assertInstanceOf(\App\Services\Studio\Video\MagicHourVideoGenerator::class,
+            app(\App\Services\Studio\StudioService::class)->videoGenerator($video->video_provider));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'googleapis.com'));
+    }
 }

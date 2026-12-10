@@ -220,4 +220,35 @@ class GeminiVideoTest extends TestCase
         $this->post(route('studio.render', $video));
         $this->assertStringContainsString('GEMINI_API_KEY', $video->fresh()->last_error);
     }
+
+    public function test_overloaded_gemini_is_retried_automatically_without_double_charge(): void
+    {
+        config(['studio.video.gemini.retry_wait_seconds' => 0]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
+            ->push(['error' => ['message' => 'gemini-omni-1.2-flash is currently experiencing high demand']], 503)
+            ->push(['error' => ['message' => 'high demand']], 503)
+            ->whenEmpty(Http::response(['status' => 'completed', 'steps' => [
+                ['type' => 'model_output', 'content' => [['type' => 'video', 'mime_type' => 'video/mp4', 'data' => base64_encode('FAKE-MP4')]]],
+            ]]))]);
+
+        $video = $this->createVideo();
+        $scenes = count($video->script['scenes']);
+
+        $this->assertSame('pending_approval', $video->status, (string) $video->last_error);
+        Http::assertSentCount($scenes + 2);                                  // 2 lần bị từ chối + mỗi cảnh 1 lần thành công
+        $this->assertSame($scenes, \App\Models\VideoUsage::where('video_project_id', $video->id)->count()); // chỉ tính tiền cảnh đã tạo
+    }
+
+    public function test_overload_gives_up_after_three_retries(): void
+    {
+        config(['studio.video.gemini.retry_wait_seconds' => 0]);
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'high demand']], 503)]);
+
+        $video = $this->createVideo();
+
+        $this->assertSame('script_ready', $video->status);
+        $this->assertStringContainsString('quá tải (503)', (string) $video->last_error);
+        Http::assertSentCount(4);
+        $this->assertSame(0.0, (float) $video->video_cost_usd);
+    }
 }

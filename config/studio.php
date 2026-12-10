@@ -62,6 +62,7 @@ return [
             // Chặn chi phí: video vượt giới hạn sẽ không được gửi đi
             'max_seconds' => (int) env('GEMINI_VIDEO_MAX_SECONDS', 150),
             'max_usd_per_video' => (float) env('GEMINI_VIDEO_MAX_USD', 15),
+            'retry_wait_seconds' => (int) env('GEMINI_VIDEO_RETRY_WAIT', 60), // Gemini quá tải (503/429) → chờ rồi tự gửi lại, tối đa 3 lần/cảnh (mỗi lần gửi đều trừ lượt trong ngày)
             // Giá ƯỚC TÍNH (USD/giây) — kiểm tra lại trên trang giá của Google AI Studio
             'usd_per_second' => ['360p' => 0.023, '720p' => 0.07, '1080p' => 0.104, '4k' => 0.209],
         ],

@@ -269,7 +269,8 @@ class StudioService
         }
 
         try {
-            $generator = $this->videoGenerator();
+            // Dùng đúng dịch vụ đã ghi lúc bấm "Làm phim" (worker có thể còn giữ cấu hình .env cũ)
+            $generator = $this->videoGenerator($project->video_provider);
             if (! $project->video_job_ref) {
                 $project->update(['video_job_ref' => $generator->submit($project)]);
             }
@@ -324,9 +325,9 @@ class StudioService
         Notifier::video($project, 'video_render_failed', 'Làm phim thất bại: '.$project->title, mb_substr($message, 0, 300), '⚠️');
     }
 
-    public function videoGenerator(): VideoGenerator
+    public function videoGenerator(?string $driver = null): VideoGenerator
     {
-        $driver = config('studio.video.driver');
+        $driver = $driver ?: config('studio.video.driver');
         $class = config("studio.video.drivers.{$driver}");
         if (! $class) {
             throw new ProviderException("Dịch vụ làm phim chưa được hỗ trợ: {$driver}", 'UNSUPPORTED_VIDEO_PROVIDER');
