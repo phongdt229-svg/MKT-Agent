@@ -68,6 +68,18 @@ final class UserGuide
                 'link' => ['campaigns.index', 'Mở Chiến dịch'],
             ],
             [
+                'key' => 'brand', 'icon' => '🏷️', 'title' => 'Thương hiệu & sản phẩm', 'perms' => [],
+                'intro' => 'Nơi lưu dữ liệu đã xác nhận về thương hiệu: giọng văn, khách hàng mục tiêu, sản phẩm, giá, ưu đãi, từ cấm và các câu khẳng định được phép nói. Mọi yêu cầu gửi AI (kế hoạch, kịch bản, bài viết của Agent) đều kèm dữ liệu này.',
+                'steps' => [
+                    'Manager / Team Leader vào <strong>🏷️ Thương hiệu</strong>, điền tên, giọng văn, khách hàng mục tiêu; mỗi ô danh sách ghi <em>mỗi dòng 1 ý</em>.',
+                    'Thêm từng <strong>sản phẩm / gói</strong> với giá và ưu đãi đang chạy (có ngày hết hạn — hết hạn thì AI tự thôi nhắc).',
+                    'Khi duyệt video hoặc nghiệm thu kết quả của Agent, khung <strong>Kiểm tra theo hồ sơ thương hiệu</strong> báo: ⛔ từ cấm, ⚠️ giá / % / con số chưa có trong hồ sơ.',
+                    'Ô <strong>🔎 Kiểm tra nội dung</strong> giúp soát nhanh bất kỳ bài viết nào bạn tự viết — không tốn phí AI.',
+                ],
+                'tips' => ['Càng ghi rõ "câu khẳng định đã duyệt" (VD: "Hơn 5.000 shop đang dùng"), AI càng ít phải viết chung chung hay bịa số liệu.'],
+                'link' => ['brand.index', 'Mở Thương hiệu'],
+            ],
+            [
                 'key' => 'tasks', 'icon' => '✅', 'title' => 'Nhiệm vụ & Bảng Kanban', 'perms' => [],
                 'intro' => 'Nhiệm vụ có thể giao cho người hoặc cho một Agent AI. Mỗi nhiệm vụ đi qua các trạng thái: Chờ xếp lịch → Cần làm → Đang làm → Chờ review → Hoàn thành (hoặc Bị chặn / Đã hủy).',
                 'steps' => [
@@ -110,6 +122,22 @@ final class UserGuide
                     'Bạn không thể tự duyệt video do chính mình gửi.',
                 ],
                 'link' => ['studio.index', 'Mở Sản xuất video'],
+            ],
+            [
+                'key' => 'performance', 'icon' => '📈', 'title' => 'Hiệu quả bài đăng & KPI chiến dịch', 'perms' => ['reports.view', 'studio.produce', 'approvals.decide', 'campaigns.manage'],
+                'intro' => 'Sau khi đăng, hệ thống tự lấy số liệu của từng video mỗi giờ (lượt xem, tiếp cận, cảm xúc, bình luận, chia sẻ, thời gian xem) và cộng vào KPI của chiến dịch.',
+                'steps' => [
+                    'Trang video đã đăng có khung <strong>📈 Hiệu quả bài đăng</strong> với biểu đồ lượt xem theo thời gian; bấm <strong>🔄 Cập nhật số liệu</strong> để lấy ngay.',
+                    'Menu <strong>📈 Hiệu quả bài đăng</strong> so sánh mọi bài theo lượt xem, tiếp cận, tương tác, tỉ lệ tương tác; lọc theo thời gian và chiến dịch.',
+                    'Trong trang chiến dịch, khung <strong>🎯 KPI & hiệu quả</strong>: Manager / Team Leader thêm KPI (lượt xem, tiếp cận, tương tác… tự động; khách tiềm năng, đơn hàng, doanh thu… nhập tay) và nhập chi phí quảng cáo đã chi.',
+                    'Thanh tiến độ có vạch đen = mức cần đạt theo thời gian đã trôi qua: vượt vạch là <em>đúng tiến độ</em>, dưới vạch là <em>chậm tiến độ</em>.',
+                    'Hệ thống tự tính tổng chi phí (quảng cáo + AI), chi phí trên mỗi kết quả (CPM, CPL, CPA) và ROAS khi có doanh thu; báo 🔔 khi một KPI đạt mục tiêu.',
+                ],
+                'tips' => [
+                    'Fanpage thật cần token có quyền <code>pages_read_engagement</code> và <code>read_insights</code>; thiếu quyền insights thì chỉ lấy được cảm xúc và bình luận.',
+                    'Fanpage giả lập hiển thị số liệu mô phỏng để tập dượt — đừng dùng để báo cáo thật.',
+                ],
+                'link' => ['reports.performance', 'Mở Hiệu quả bài đăng'],
             ],
             [
                 'key' => 'approvals', 'icon' => '🛡️', 'title' => 'Phê duyệt', 'perms' => ['approvals.decide'],
@@ -228,9 +256,11 @@ final class UserGuide
         $seen = fn (string $k) => ! empty($state['seen'][$k]);
         $items = [
             ['tour', [], 'Xem tour giới thiệu 1 phút', 'Đi một vòng các khu vực chính của hệ thống.', route('dashboard', ['tour' => 1]), fn () => ! empty($state['tour_done_at'])],
+            ['brand', ['brand.manage'], 'Điền hồ sơ thương hiệu', 'Giọng văn, sản phẩm, giá, ưu đãi — để AI viết đúng và không bịa giá.', route('brand.index'), fn () => (bool) (BrandKit::context($user->organization_id))],
             ['help', [], 'Đọc hướng dẫn sử dụng', 'Các bước dùng từng tính năng, đúng với vai trò của bạn.', route('help'), fn () => $seen('help')],
             ['task_own', ['tasks.update_own'], 'Cập nhật một nhiệm vụ', 'Mở một nhiệm vụ, đổi trạng thái hoặc để lại bình luận.', route('tasks.index'), fn () => TaskHistory::where('user_id', $user->id)->exists()],
             ['task_manage', ['tasks.manage'], 'Tạo hoặc giao một nhiệm vụ', 'Giao việc cho đồng nghiệp hoặc cho một Agent AI.', route('tasks.create'), fn () => Task::where('created_by', $user->id)->exists()],
+            ['kpi', ['campaigns.manage'], 'Đặt KPI cho một chiến dịch', 'Mục tiêu lượt xem, khách tiềm năng, doanh thu… để theo dõi tiến độ.', route('campaigns.index'), fn () => \App\Models\CampaignKpi::where('updated_by', $user->id)->exists()],
             ['plan', ['ai.plan'], 'Nhờ AI Manager lập kế hoạch', 'Nhập một mục tiêu marketing và xem AI chia việc.', route('ai.index'), fn () => AiPlan::where('requested_by', $user->id)->exists()],
             ['video', ['studio.produce'], 'Tạo video đầu tiên', 'Viết brief, để Biên kịch AI viết kịch bản và làm phim.', route('studio.index'), fn () => VideoProject::where('requested_by', $user->id)->exists()],
             ['approve', ['approvals.decide'], 'Xử lý một yêu cầu duyệt', 'Duyệt, yêu cầu chỉnh sửa hoặc nhận xét một đề xuất.', route('approvals.index'), fn () => ApprovalEvent::where('actor_id', $user->id)->whereIn('action', ['approve', 'reject', 'request_changes', 'comment'])->exists()],
@@ -274,11 +304,13 @@ final class UserGuide
             [null, [], 'Chào mừng tới '.config('app.name').' 👋', 'Đây là phòng marketing có các nhân viên AI làm việc cùng bạn. AI đề xuất và làm, <strong>con người duyệt</strong> — không có gì được đăng hay tiêu tiền khi chưa có người duyệt. Đi một vòng 1 phút nhé!'],
             ['[data-tour=dashboard]', [], 'Dashboard', 'Việc của bạn, việc quá hạn và đề xuất chờ duyệt — mở mỗi sáng.'],
             ['[data-tour=office]', [], 'Văn phòng AI 3D', 'Xem các Agent và đồng nghiệp đang làm gì. Trang trí đổi theo mùa và ngày lễ.'],
+            ['[data-tour=brand]', [], 'Thương hiệu', 'Giọng văn, sản phẩm, giá và ưu đãi đã xác nhận. AI dùng dữ liệu này cho mọi nội dung và cảnh báo khi viết sai giá hay dùng từ cấm.'],
             ['[data-tour=tasks]', [], 'Nhiệm vụ', 'Việc được giao cho bạn hoặc cho Agent AI. Đổi trạng thái, bình luận, nhận kết quả của Agent.'],
             ['[data-tour=studio]', ['studio.produce', 'approvals.decide'], 'Sản xuất video', 'Viết brief → AI viết kịch bản, làm phim → người duyệt → tự đăng fanpage (có thể hẹn giờ).'],
             ['[data-tour=ai]', ['ai.plan', 'approvals.decide'], 'AI Manager', 'Nhập mục tiêu, AI lập kế hoạch và chia việc cho các Agent.'],
             ['[data-tour=approvals]', ['approvals.decide'], 'Phê duyệt', 'Hàng chờ những thứ cần bạn duyệt trước khi dùng thật.'],
             ['[data-tour=reports]', ['reports.view'], 'Token & chi phí', 'Theo dõi chi phí AI và ngân sách tháng.'],
+            ['[data-tour=performance]', ['reports.view', 'studio.produce', 'approvals.decide'], 'Hiệu quả bài đăng', 'Lượt xem, tiếp cận, tương tác của từng video — tự cập nhật mỗi giờ và cộng vào KPI chiến dịch.'],
             ['[data-tour=bell] summary', [], 'Thông báo', 'Số đỏ là thông báo chưa đọc: việc mới, bài cần duyệt, video đã đăng…'],
             ['[data-tour=calendar]', [], 'Lịch nội dung', 'Ngày lễ Việt Nam, video hẹn giờ và deadline trong một lịch tháng.'],
             ['[data-tour=help]', [], 'Cần trợ giúp?', 'Hướng dẫn chi tiết từng tính năng luôn ở đây. Danh sách <strong>Bắt đầu nhanh</strong> trên Dashboard gợi ý việc nên thử trước.'],

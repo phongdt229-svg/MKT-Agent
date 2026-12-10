@@ -118,6 +118,7 @@
                 </p>
             @endif
         </div>
+        @if($video->status === 'published')@include('partials.post_metrics', ['video' => $video])@endif
         <div class="card">
             <h2>Bài đăng fanpage</h2>
             <div class="fb-post">
@@ -137,6 +138,15 @@
             <p class="small muted">{{ count($scenes) }} cảnh · tổng {{ $fmt($total) }}
                 @if(abs($total - $video->duration_seconds) > 15) · <span style="color:var(--warning)">lệch so với yêu cầu {{ $fmt($video->duration_seconds) }}</span>@endif
                 @if($s['music']) · 🎵 {{ $s['music'] }}@endif</p>
+            @php
+                $brandText = collect($scenes)->flatMap(fn ($sc) => [$sc['voiceover'] ?? '', $sc['on_screen_text'] ?? ''])
+                    ->push($s['call_to_action'] ?? '', $video->caption ?? '', implode(' ', $video->hashtags ?? []))->implode("\n");
+                $brandIssues = \App\Support\BrandKit::check($video->organization_id, $brandText);
+            @endphp
+            @if($brandIssues)
+                <div class="alert alert-warning brand-alert"><strong>🏷️ Kiểm tra theo hồ sơ thương hiệu</strong> <a class="small" href="{{ route('brand.index') }}">(xem hồ sơ)</a>
+                    @include('partials.brand_issues', ['issues' => $brandIssues])</div>
+            @endif
             @if($s['notes'])
                 <div class="alert alert-ai"><strong>Biên kịch lưu ý người duyệt:</strong>
                     <ul class="clean">@foreach($s['notes'] as $n)<li>{{ $n }}</li>@endforeach</ul></div>
@@ -174,6 +184,8 @@
         @endif
     </div>
 </div>
+@elseif($video->status === 'published')
+    @include('partials.post_metrics', ['video' => $video])
 @elseif($video->status === 'failed')
     <div class="card"><p>Chưa có kịch bản.</p>
         @if($canProduce)

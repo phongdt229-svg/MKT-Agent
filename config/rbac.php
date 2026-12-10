@@ -13,6 +13,7 @@ return [
         'users.manage' => 'Quản lý người dùng và vai trò',
         'campaigns.view' => 'Xem chiến dịch',
         'campaigns.manage' => 'Tạo/sửa/đóng chiến dịch',
+        'brand.manage' => 'Sửa hồ sơ thương hiệu, sản phẩm, giá và ưu đãi',
         'tasks.view_all' => 'Xem mọi nhiệm vụ trong tổ chức',
         'tasks.manage' => 'Tạo, sửa, phân công nhiệm vụ',
         'tasks.update_own' => 'Cập nhật nhiệm vụ được giao',
@@ -35,7 +36,7 @@ return [
         'manager' => [
             'label' => 'Marketing Manager',
             'permissions' => [
-                'campaigns.view', 'campaigns.manage',
+                'campaigns.view', 'campaigns.manage', 'brand.manage',
                 'tasks.view_all', 'tasks.manage', 'tasks.update_own',
                 'providers.view', 'agents.view', 'agents.manage',
                 'ai.plan', 'studio.produce', 'approvals.decide', 'audit.view', 'reports.view',
@@ -44,7 +45,7 @@ return [
         'team_leader' => [
             'label' => 'Team Leader',
             'permissions' => [
-                'campaigns.view', 'campaigns.manage',
+                'campaigns.view', 'campaigns.manage', 'brand.manage',
                 'tasks.view_all', 'tasks.manage', 'tasks.update_own',
                 'agents.view', 'ai.plan', 'studio.produce',
             ],

@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name')) · {{ config('app.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @stack('head')
 </head>
 <body>
 <div class="app">
     <aside class="sidebar">
-        <a class="brand" href="{{ route('dashboard') }}">📣 {{ config('app.name') }}</a>
+        <a class="brand" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }} — Dashboard">@include('partials.logo', ['size' => 32])</a>
         <nav aria-label="Điều hướng chính">
             <a href="{{ route('dashboard') }}" data-tour="dashboard" @class(['active' => request()->routeIs('dashboard')])>Dashboard</a>
             <a href="{{ route('office') }}" data-tour="office" @class(['active' => request()->routeIs('office')])>🏢 Văn phòng AI (3D)</a>
@@ -19,9 +20,13 @@
             @can('campaigns.view')
                 <a href="{{ route('campaigns.index') }}" @class(['active' => request()->routeIs('campaigns.*')])>Chiến dịch</a>
             @endcan
+            <a href="{{ route('brand.index') }}" data-tour="brand" @class(['active' => request()->routeIs('brand.*')])>🏷️ Thương hiệu</a>
             <a href="{{ route('tasks.index') }}" data-tour="tasks" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
             <a href="{{ route('tasks.board') }}" @class(['active' => request()->routeIs('tasks.board')])>Bảng Kanban</a>
             <a href="{{ route('calendar') }}" @class(['active' => request()->routeIs('calendar')])>📅 Lịch nội dung</a>
+            @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
+                <a href="{{ route('reports.performance') }}" data-tour="performance" @class(['active' => request()->routeIs('reports.performance')])>📈 Hiệu quả bài đăng</a>
+            @endif
             @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
@@ -50,7 +55,7 @@
                 <a href="{{ route('admin.users') }}" @class(['active' => request()->routeIs('admin.users')])>Người dùng</a>
             @endcan
             @can('reports.view')
-                <a href="{{ route('reports.usage') }}" data-tour="reports" @class(['active' => request()->routeIs('reports.*')])>📊 Token &amp; chi phí</a>
+                <a href="{{ route('reports.usage') }}" data-tour="reports" @class(['active' => request()->routeIs('reports.usage*')])>📊 Token &amp; chi phí</a>
             @endcan
             @can('audit.view')
                 <a href="{{ route('admin.audit') }}" @class(['active' => request()->routeIs('admin.audit')])>Audit Log</a>

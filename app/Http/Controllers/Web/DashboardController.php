@@ -27,6 +27,19 @@ class DashboardController extends Controller
             'pendingApprovals' => $user->hasPermission('approvals.decide') ? Approval::where('status', 'pending')->count() : null,
             'runsThisMonth' => AiRun::where('created_at', '>=', now()->startOfMonth())->count(),
             'costThisMonth' => (float) AiRun::where('created_at', '>=', now()->startOfMonth())->sum('estimated_cost'),
+            'topPosts' => $this->topPosts($user),
         ]);
+    }
+
+    /** 5 bài đăng nhiều lượt xem nhất 30 ngày qua (null nếu không có quyền xem hiệu quả). */
+    private function topPosts($user)
+    {
+        if (! ($user->hasPermission('reports.view') || $user->hasPermission('studio.produce') || $user->hasPermission('approvals.decide'))) {
+            return null;
+        }
+
+        return \App\Models\VideoProject::where('status', 'published')->where('published_at', '>=', now()->subDays(30))
+            ->whereNotNull('metrics')->get()
+            ->sortByDesc(fn ($v) => (int) ($v->metrics['views'] ?? 0))->take(5)->values();
     }
 }

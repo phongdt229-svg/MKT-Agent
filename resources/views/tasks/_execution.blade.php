@@ -58,6 +58,11 @@
     @if($deliverable->source === 'ai' && $task->status !== 'done')
         <div class="alert alert-ai" style="margin-top:12px">⚠️ Đây là <strong>bản nháp do Agent tạo</strong>, chưa được nghiệm thu. Kiểm tra số liệu và giả định trước khi sử dụng.</div>
     @endif
+    @php($brandIssues = \App\Support\BrandKit::check($task->organization_id, (string) $deliverable->content))
+    @if($brandIssues)
+        <div class="alert alert-warning brand-alert" style="margin-top:12px"><strong>🏷️ Kiểm tra theo hồ sơ thương hiệu</strong> <a class="small" href="{{ route('brand.index') }}">(xem hồ sơ)</a>
+            @include('partials.brand_issues', ['issues' => $brandIssues])</div>
+    @endif
     <p><strong>Tóm tắt:</strong> {{ $deliverable->summary }}</p>
     <div class="md-body">{!! $deliverable->html() !!}</div>
 

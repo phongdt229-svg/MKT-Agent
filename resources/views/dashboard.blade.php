@@ -38,6 +38,22 @@
     <div class="card stat"><div class="value">{{ $runsThisMonth }}</div><div class="label">AI Run tháng này · ~${{ number_format($costThisMonth, 4) }}</div></div>
 </div>
 
+@if($topPosts && $topPosts->isNotEmpty())
+<div class="card">
+    <div class="help-head"><h2>📈 Bài đăng nổi bật 30 ngày</h2><a class="btn btn-secondary btn-sm" href="{{ route('reports.performance') }}">Xem tất cả →</a></div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Bài đăng</th><th class="num">Lượt xem</th><th class="num">Tiếp cận</th><th class="num">Tương tác</th></tr></thead>
+        <tbody>@foreach($topPosts as $v)
+            @php($m = $v->metrics)
+            <tr><td><a href="{{ route('studio.show', $v) }}#metrics">{{ $v->title }}</a> <span class="small muted">{{ $v->published_at?->format('d/m') }}</span></td>
+                <td class="num">{{ number_format($m['views'] ?? 0, 0, ',', '.') }}</td>
+                <td class="num">{{ number_format($m['reach'] ?? 0, 0, ',', '.') }}</td>
+                <td class="num">{{ number_format(($m['reactions'] ?? 0) + ($m['comments'] ?? 0) + ($m['shares'] ?? 0), 0, ',', '.') }}</td></tr>
+        @endforeach</tbody>
+    </table></div>
+</div>
+@endif
+
 <div class="grid grid-2">
     <div class="card">
         <h2>Việc của tôi</h2>

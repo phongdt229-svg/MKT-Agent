@@ -42,6 +42,9 @@ TXT;
             'Ngày hiện tại: '.now()->toDateString(),
             "Thông số video: khung hình {$project->aspect_ratio} (ngang), tổng thời lượng khoảng {$project->duration_seconds} giây, đăng trên fanpage Facebook.",
         ];
+        if ($brand = \App\Support\BrandKit::context($project->organization_id)) {
+            $parts[] = $brand;
+        }
 
         if ($campaign) {
             $parts[] = "Chiến dịch liên quan:\n".json_encode([

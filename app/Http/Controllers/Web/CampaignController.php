@@ -55,6 +55,7 @@ class CampaignController extends Controller
             'campaign' => $campaign->load('owner:id,name'),
             'tasks' => $tasks,
             'plans' => $campaign->plans()->latest('id')->get(),
+            'perf' => \App\Services\Marketing\CampaignPerformance::build($campaign),
         ]);
     }
 

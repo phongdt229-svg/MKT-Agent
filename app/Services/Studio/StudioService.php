@@ -468,6 +468,8 @@ class StudioService
         ]);
         AuditLogger::log('video.published', $project, ['post_id' => $result->postId, 'fanpage' => $account->name, 'mode' => $account->mode]);
         Notifier::video($project, 'video_published', 'Đã đăng fanpage: '.$project->title, 'Video đã lên fanpage "'.$account->name.'"'.($account->isLive() ? '.' : ' (giả lập).'), '📣');
+        // Mốc số liệu ban đầu; sau đó lệnh metrics:sync cập nhật mỗi giờ. Lỗi lấy số liệu không ảnh hưởng việc đăng.
+        rescue(fn () => app(\App\Services\Marketing\PostMetricsService::class)->sync($project->fresh()), report: false);
     }
 
     /**

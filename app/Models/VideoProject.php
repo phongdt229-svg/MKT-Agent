@@ -42,7 +42,7 @@ class VideoProject extends Model
         'script_version', 'script_source', 'video_provider', 'video_job_ref', 'video_url', 'video_is_mock', 'video_clips', 'video_cost_usd',
         'render_attempts', 'render_started_at', 'rendered_at', 'post_id', 'post_url', 'published_at',
         'last_error', 'requested_by',
-        'scheduled_at',
+        'scheduled_at', 'metrics', 'metrics_synced_at', 'metrics_error',
     ];
 
     protected $attributes = [
@@ -58,6 +58,8 @@ class VideoProject extends Model
     protected function casts(): array
     {
         return [
+            'metrics' => 'array',
+            'metrics_synced_at' => 'datetime',
             'script' => 'array',
             'hashtags' => 'array',
             'auto_render' => 'boolean',

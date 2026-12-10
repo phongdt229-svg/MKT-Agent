@@ -9,10 +9,12 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FanpageController;
+use App\Http\Controllers\Web\BrandController;
 use App\Http\Controllers\Web\BudgetController;
 use App\Http\Controllers\Web\CalendarController;
 use App\Http\Controllers\Web\HelpController;
 use App\Http\Controllers\Web\NotificationController;
+use App\Http\Controllers\Web\PerformanceController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\ReportController;
@@ -42,6 +44,22 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::get('help', [HelpController::class, 'index'])->name('help');
     Route::post('onboarding/checklist', [HelpController::class, 'checklist'])->name('onboarding.checklist');
     Route::post('onboarding/tour', [HelpController::class, 'tour'])->name('onboarding.tour');
+
+    // Bộ nhận diện & kho kiến thức thương hiệu (đưa vào mọi prompt AI)
+    Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
+    Route::put('brand', [BrandController::class, 'update'])->name('brand.update');
+    Route::post('brand/check', [BrandController::class, 'check'])->name('brand.check');
+    Route::post('brand/products', [BrandController::class, 'storeProduct'])->name('brand.products.store');
+    Route::put('brand/products/{product}', [BrandController::class, 'updateProduct'])->name('brand.products.update');
+    Route::delete('brand/products/{product}', [BrandController::class, 'destroyProduct'])->name('brand.products.destroy');
+
+    // Hiệu quả nội dung + KPI chiến dịch
+    Route::get('reports/performance', [PerformanceController::class, 'index'])->name('reports.performance');
+    Route::post('studio/{video}/metrics', [PerformanceController::class, 'refresh'])->name('studio.metrics')->middleware('throttle:20,1');
+    Route::post('campaigns/{campaign}/kpis', [PerformanceController::class, 'storeKpi'])->name('campaigns.kpis.store');
+    Route::put('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'updateKpi'])->name('campaigns.kpis.update');
+    Route::delete('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'destroyKpi'])->name('campaigns.kpis.destroy');
+    Route::put('campaigns/{campaign}/spend', [PerformanceController::class, 'updateSpend'])->name('campaigns.spend');
 
     // Lịch nội dung: bài hẹn giờ, bài đã đăng, deadline, chiến dịch, ngày lễ
     Route::get('calendar', CalendarController::class)->name('calendar');

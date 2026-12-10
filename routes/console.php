@@ -57,3 +57,10 @@ Artisan::command('tasks:notify-overdue', function () {
 
 Illuminate\Support\Facades\Schedule::command('studio:publish-scheduled')->everyMinute()->withoutOverlapping();
 Illuminate\Support\Facades\Schedule::command('tasks:notify-overdue')->dailyAt(config('notify.overdue_at'))->timezone('Asia/Ho_Chi_Minh');
+
+Artisan::command('metrics:sync', function (App\Services\Marketing\PostMetricsService $metrics) {
+    $n = $metrics->syncDue();
+    $this->info("Đã cập nhật số liệu {$n} bài đăng.");
+})->purpose('Lấy số liệu bài đăng fanpage (lượt xem, tiếp cận, tương tác) và cập nhật KPI chiến dịch');
+
+Illuminate\Support\Facades\Schedule::command('metrics:sync')->hourly()->withoutOverlapping();
