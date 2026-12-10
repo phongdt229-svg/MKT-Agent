@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FanpageController;
 use App\Http\Controllers\Web\BudgetController;
 use App\Http\Controllers\Web\CalendarController;
+use App\Http\Controllers\Web\HelpController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
@@ -25,7 +26,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('office', [OfficeController::class, 'index'])->name('office');
@@ -36,6 +37,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read_all');
     Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereUuid('id');
+
+    // Hướng dẫn sử dụng + hướng dẫn người mới
+    Route::get('help', [HelpController::class, 'index'])->name('help');
+    Route::post('onboarding/checklist', [HelpController::class, 'checklist'])->name('onboarding.checklist');
+    Route::post('onboarding/tour', [HelpController::class, 'tour'])->name('onboarding.tour');
 
     // Lịch nội dung: bài hẹn giờ, bài đã đăng, deadline, chiến dịch, ngày lễ
     Route::get('calendar', CalendarController::class)->name('calendar');

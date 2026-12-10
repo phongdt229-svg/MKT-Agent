@@ -9,6 +9,25 @@
     </div>
 </div>
 
+@if(\App\Support\UserGuide::showChecklist(auth()->user()))
+    @php($onb = \App\Support\UserGuide::checklist(auth()->user()))
+    @php($onbDone = collect($onb)->where('done', true)->count())
+    <div class="card onb-card" id="quickstart">
+        <div class="help-head">
+            <div>
+                <h2>{{ $onbDone === count($onb) ? '🎉 Bạn đã làm quen xong!' : '🧭 Bắt đầu nhanh' }} <span class="small muted">{{ $onbDone }}/{{ count($onb) }} việc</span></h2>
+                <p class="small muted">{{ $onbDone === count($onb) ? 'Bạn đã thử hết các tính năng chính dành cho vai trò của mình.' : 'Vài việc nên thử trong ngày đầu — tự đánh dấu khi bạn làm xong.' }}
+                    Xem thêm <a href="{{ route('help') }}">Hướng dẫn sử dụng</a>.</p>
+            </div>
+            <div class="actions">
+                <a class="btn btn-secondary btn-sm" href="{{ route('dashboard', ['tour' => 1]) }}">▶ Tour 1 phút</a>
+                <form method="POST" action="{{ route('onboarding.checklist') }}">@csrf <input type="hidden" name="show" value="0"><button class="btn btn-secondary btn-sm" title="Ẩn khung này (bật lại trong Hướng dẫn sử dụng)">Ẩn</button></form>
+            </div>
+        </div>
+        @include('partials.onboarding_list', ['items' => $onb])
+    </div>
+@endif
+
 <div class="grid grid-4">
     <div class="card stat"><div class="value">{{ $campaignCount }}</div><div class="label">Chiến dịch (chưa lưu trữ)</div></div>
     <div class="card stat"><div class="value">{{ $openTasks }}</div><div class="label">Nhiệm vụ đang mở</div></div>

@@ -157,3 +157,9 @@ Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. 
 - **Lịch nội dung (`/calendar`)**: lịch tháng gồm ngày lễ Việt Nam (âm + dương lịch), video hẹn giờ / đã đăng, deadline nhiệm vụ, ngày chạy chiến dịch. Cột phải gợi ý các dịp lễ sắp tới kèm nút **Lập kế hoạch với AI** (điền sẵn mục tiêu và hạn chót).
 - **Hẹn giờ đăng**: chọn giờ (giờ Việt Nam) khi tạo video hoặc trên trang video. Duyệt xong video chuyển sang **Đã duyệt · hẹn giờ đăng** và lệnh `studio:publish-scheduled` (chạy mỗi phút) sẽ đăng đúng giờ. Có nút **Đăng ngay**. Video vẫn bắt buộc phải được duyệt.
 - **Ngân sách AI theo tháng**: tính chung chi phí viết chữ + làm video. Admin chỉnh ở **Token & chi phí → Ngân sách AI** (để trống = dùng `AI_MONTHLY_BUDGET_USD`, 0 = không giới hạn). Cảnh báo Admin/Manager khi đạt ngưỡng (mặc định 80%) và khi hết; hết ngân sách thì chặn lập kế hoạch, viết kịch bản và làm phim mới (kể cả dừng giữa chừng khi đang làm phim Gemini).
+
+## Hướng dẫn sử dụng & người dùng mới
+
+- **Hướng dẫn sử dụng (`/help`)**: nút **❓ Hướng dẫn** ở thanh trên cùng và cuối menu trái. Nội dung chia theo tính năng và **chỉ hiện chương đúng với vai trò** của người xem, có ô tìm kiếm (gõ không dấu cũng được), bảng vai trò & quyền và câu hỏi thường gặp. Nội dung soạn trong `app/Support/UserGuide.php`.
+- **Tour giới thiệu**: tự mở ở Dashboard lần đầu đăng nhập, chỉ vào từng khu vực (bỏ các bước người đó không có quyền). Bấm *Bỏ qua* / *Xong* hoặc phím Esc thì không tự mở lại; xem lại bằng **▶ Xem lại tour** (`/?tour=1`).
+- **Bắt đầu nhanh** trên Dashboard: danh sách việc nên thử trong ngày đầu theo vai trò, **tự đánh dấu** dựa trên việc thật (đã tạo video, đã lập kế hoạch, đã duyệt, đã mở lịch…). Có nút *Ẩn*; bật lại trong trang Hướng dẫn.

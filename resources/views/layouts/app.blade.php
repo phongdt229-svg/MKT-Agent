@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name')) · {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @stack('head')
@@ -12,19 +13,19 @@
     <aside class="sidebar">
         <a class="brand" href="{{ route('dashboard') }}">📣 {{ config('app.name') }}</a>
         <nav aria-label="Điều hướng chính">
-            <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('dashboard')])>Dashboard</a>
-            <a href="{{ route('office') }}" @class(['active' => request()->routeIs('office')])>🏢 Văn phòng AI (3D)</a>
+            <a href="{{ route('dashboard') }}" data-tour="dashboard" @class(['active' => request()->routeIs('dashboard')])>Dashboard</a>
+            <a href="{{ route('office') }}" data-tour="office" @class(['active' => request()->routeIs('office')])>🏢 Văn phòng AI (3D)</a>
             <div class="section">Vận hành</div>
             @can('campaigns.view')
                 <a href="{{ route('campaigns.index') }}" @class(['active' => request()->routeIs('campaigns.*')])>Chiến dịch</a>
             @endcan
-            <a href="{{ route('tasks.index') }}" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
+            <a href="{{ route('tasks.index') }}" data-tour="tasks" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
             <a href="{{ route('tasks.board') }}" @class(['active' => request()->routeIs('tasks.board')])>Bảng Kanban</a>
             <a href="{{ route('calendar') }}" @class(['active' => request()->routeIs('calendar')])>📅 Lịch nội dung</a>
             @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
-                    <a href="{{ route('studio.index') }}" @class(['active' => request()->routeIs('studio.*')])>🎬 Sản xuất video</a>
+                    <a href="{{ route('studio.index') }}" data-tour="studio" @class(['active' => request()->routeIs('studio.*')])>🎬 Sản xuất video</a>
                 @endif
                 @can('providers.view')
                     <a href="{{ route('fanpages.index') }}" @class(['active' => request()->routeIs('fanpages.*')])>📘 Fanpage</a>
@@ -32,8 +33,8 @@
             @endif
             <div class="section">AI</div>
             @if(auth()->user()->hasPermission('ai.plan') || auth()->user()->hasPermission('approvals.decide'))
-                <a href="{{ route('ai.index') }}" @class(['active' => request()->routeIs('ai.index', 'ai.plans.*')])>AI Manager</a>
-                <a href="{{ route('approvals.index') }}" @class(['active' => request()->routeIs('approvals.*')])>Phê duyệt</a>
+                <a href="{{ route('ai.index') }}" data-tour="ai" @class(['active' => request()->routeIs('ai.index', 'ai.plans.*')])>AI Manager</a>
+                <a href="{{ route('approvals.index') }}" data-tour="approvals" @class(['active' => request()->routeIs('approvals.*')])>Phê duyệt</a>
             @endif
             <a href="{{ route('ai.runs.index') }}" @class(['active' => request()->routeIs('ai.runs.*')])>Lịch sử AI Run</a>
             @can('agents.view')
@@ -49,17 +50,19 @@
                 <a href="{{ route('admin.users') }}" @class(['active' => request()->routeIs('admin.users')])>Người dùng</a>
             @endcan
             @can('reports.view')
-                <a href="{{ route('reports.usage') }}" @class(['active' => request()->routeIs('reports.*')])>📊 Token &amp; chi phí</a>
+                <a href="{{ route('reports.usage') }}" data-tour="reports" @class(['active' => request()->routeIs('reports.*')])>📊 Token &amp; chi phí</a>
             @endcan
             @can('audit.view')
                 <a href="{{ route('admin.audit') }}" @class(['active' => request()->routeIs('admin.audit')])>Audit Log</a>
             @endcan
+            <div class="section">Trợ giúp</div>
+            <a href="{{ route('help') }}" @class(['active' => request()->routeIs('help')])>❓ Hướng dẫn sử dụng</a>
         </nav>
     </aside>
     <div class="main">
         <header class="topbar">
             @php($unreadCount = auth()->user()->unreadNotifications()->count())
-            <details class="bell" id="bell" data-summary="{{ route('notifications.summary') }}">
+            <details class="bell" id="bell" data-tour="bell" data-summary="{{ route('notifications.summary') }}">
                 <summary aria-label="Thông báo ({{ $unreadCount }} chưa đọc)">🔔<span class="bell-count" id="bell-count" @if(! $unreadCount) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span></summary>
                 <div class="bell-panel">
                     <header>Thông báo
@@ -69,7 +72,8 @@
                     <footer><a href="{{ route('notifications.index') }}">Xem tất cả thông báo →</a></footer>
                 </div>
             </details>
-            <a href="{{ route('calendar') }}" class="btn btn-secondary btn-sm" title="Lịch nội dung">📅 Lịch</a>
+            <a href="{{ route('calendar') }}" class="btn btn-secondary btn-sm" title="Lịch nội dung" data-tour="calendar">📅 Lịch</a>
+            <a href="{{ route('help') }}" class="btn btn-secondary btn-sm" title="Hướng dẫn sử dụng" data-tour="help">❓ Hướng dẫn</a>
             <span>{{ auth()->user()->name }} <span class="badge">{{ auth()->user()->roleLabel() }}</span></span>
             <form method="POST" action="{{ route('logout') }}">@csrf <button class="btn btn-secondary btn-sm">Đăng xuất</button></form>
         </header>
@@ -113,5 +117,6 @@
     setInterval(() => { if (!document.hidden) load(bell.open); }, 60000);
 })();
 </script>
+@include('partials.tour')
 </body>
 </html>
