@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=2';
+import { seasonLook, createSeason, particleTexture } from './office-season.js?v=3';
 
 const root = document.getElementById('office');
 const canvasHost = document.getElementById('office-canvas');
@@ -16,6 +17,8 @@ const tableEl = document.getElementById('office-table');
 const STATE_URL = root.dataset.stateUrl;
 const LABELS = JSON.parse(root.dataset.labels);
 const POLL_MS = 5000;
+const THEME = JSON.parse(root.dataset.theme || '{}'); // giao diện theo ngày lễ / mùa (server chọn)
+const LOOK = seasonLook(THEME);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const STATUS_COLORS = {
@@ -84,20 +87,18 @@ function roundRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-// Bầu trời hoàng hôn phía sau (chuyển màu tím → hồng đào)
+// Bầu trời phía sau: dải màu theo ngày lễ / mùa
 scene.background = canvasTexture(16, 512, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#1e1b4b');
-    g.addColorStop(0.45, '#5b21b6');
-    g.addColorStop(0.75, '#db2777');
-    g.addColorStop(1, '#fdba74');
+    LOOK.sky.forEach((color, i) => g.addColorStop([0, 0.45, 0.75, 1][i], color));
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
 }).tex;
-scene.fog = new THREE.Fog(0x3b1d6e, 70, 140);
+scene.fog = new THREE.Fog(LOOK.fog, 70, 140);
+root.style.background = `linear-gradient(180deg, ${LOOK.sky[0]}, ${LOOK.sky[1]} 45%, ${LOOK.sky[2]} 80%, ${LOOK.sky[3]})`;
 
 // ---------- Ánh sáng ----------
-scene.add(new THREE.HemisphereLight(0xfff7ed, 0x4c1d95, 1.25));
+scene.add(new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], 1.25));
 const sun = new THREE.DirectionalLight(0xfff1e0, 2.4);
 sun.position.set(16, 26, 14);
 sun.castShadow = true;
@@ -106,9 +107,9 @@ sun.shadow.bias = -0.0004;
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32 });
 scene.add(sun);
 const accentLights = [
-    [0xff4fa3, -16, 6, -4], // hồng — Creative Lab
-    [0x22d3ee, 16, 6, -4],  // xanh — Team Hub
-    [0xa855f7, 0, 7, -6],   // tím — Strategy Hub
+    [LOOK.accents[0], -16, 6, -4], // Creative Lab
+    [LOOK.accents[1], 16, 6, -4],  // Team Hub
+    [LOOK.accents[2], 0, 7, -6],   // Strategy Hub
 ];
 for (const [color, x, y, z] of accentLights) {
     const l = new THREE.PointLight(color, 40, 26, 1.6);
@@ -174,6 +175,10 @@ function neonSign(text, color, width, height, font = 'bold 120px "Segoe UI", sys
     return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
 }
 
+// Đồ trang trí theo ngày lễ / mùa
+const season = createSeason(THEME, { mat, glow, mesh, box, cyl, neonSign, canvasTexture });
+season.attach(scene);
+
 // Poster chiến dịch trên tường
 const POSTERS = [
     ['TẾT 2027', 'Chiến dịch mùa lễ', ['#ff6b6b', '#feca57']],
@@ -182,6 +187,8 @@ const POSTERS = [
     ['NEW APP', 'Ra mắt sản phẩm', ['#54a0ff', '#5f27cd']],
     ['CONTENT ✦ AI', 'Sáng tạo không giới hạn', ['#ff9f43', '#ee5253']],
 ];
+// Poster đầu tiên đổi theo dịp lễ / mùa hiện tại
+if (THEME.name) POSTERS[0] = [THEME.name, THEME.kind === 'event' ? 'Chiến dịch mùa lễ' : 'Chiến dịch theo mùa', [LOOK.sky[2], LOOK.sky[1]]];
 function poster([title, sub, [c1, c2]]) {
     const { tex } = canvasTexture(384, 512, (c, w, h) => {
         const g = c.createLinearGradient(0, 0, w, h);
@@ -269,12 +276,17 @@ function buildRoom(D, studio) {
     }
 
     // Biển neon thương hiệu + tên khu
-    const logo = neonSign('MKT-AGENT', '#ff4fa3', 11, 2.75);
+    const logo = neonSign('MKT-AGENT', season.signs.logo, 11, 2.75);
     logo.position.set(0, 4.35, -D / 2 + 0.2);
     room.add(logo);
-    const tagline = neonSign('CREATIVE  AI  STUDIO', '#67e8f9', 8, 1.2, 'bold 84px "Segoe UI", system-ui, sans-serif');
-    tagline.position.set(0, 2.95, -D / 2 + 0.2);
+    const tagline = neonSign(season.signs.tagline, season.signs.tag, 11, 1.65, 'bold 84px "Segoe UI", system-ui, sans-serif');
+    tagline.position.set(0, 2.85, -D / 2 + 0.2);
     room.add(tagline);
+    if (season.signs.sub) {
+        const sub = neonSign(season.signs.sub, season.signs.logo, 8, 1.2, 'bold 84px "Segoe UI", system-ui, sans-serif');
+        sub.position.set(0, 1.85, -D / 2 + 0.2);
+        room.add(sub);
+    }
     const zoneSign = (text, color, x) => {
         const s = neonSign(text, color, 9, 1.8, 'bold 110px "Segoe UI", system-ui, sans-serif');
         s.position.set(x, 4.95, -D / 2 + 0.2);
@@ -322,7 +334,8 @@ function buildRoom(D, studio) {
         room.add(g);
     };
     plant(-W / 2 + 1.5, -D / 2 + 1.5, 1.3); plant(W / 2 - 1.5, -D / 2 + 1.5, 1.3);
-    plant(-W / 2 + 1.5, D / 2 - 1.5); plant(W / 2 - 1.5, D / 2 - 1.5); plant(-7, -D / 2 + 1.4); plant(7, -D / 2 + 1.4);
+    plant(-W / 2 + 1.5, D / 2 - 1.5); plant(W / 2 - 1.5, D / 2 - 1.5);
+    if (!season.replacesBackPlants) { plant(-7, -D / 2 + 1.4); plant(7, -D / 2 + 1.4); }
     const beanBag = (x, z, color) => {
         const b = mesh(new THREE.SphereGeometry(0.75, 20, 14), mat(color, { roughness: 0.9 }), x, 0.45, z);
         b.scale.set(1, 0.62, 1);
@@ -412,6 +425,9 @@ function buildRoom(D, studio) {
         sign.position.set(0, 3.95, zs - 3.3);
         room.add(sign);
     }
+
+    // Trang trí theo ngày lễ / mùa
+    season.decorate(room, D, W);
 }
 
 // ---------- Strategy Hub: bảng hologram số liệu thật ----------
@@ -437,21 +453,26 @@ function drawKpi(s) {
 }
 drawKpi({});
 
-// ---------- Hạt "ý tưởng" bay lơ lửng ----------
-const sparkCount = 160;
+// ---------- Hạt bay theo mùa (cánh hoa, tuyết, lá, confetti, tim, đom đóm…) ----------
+const sparkCount = LOOK.particles.count ?? 160;
+const FALLING = LOOK.particles.dir === 'down';
 const sparkGeo = new THREE.BufferGeometry();
 const sparkPos = new Float32Array(sparkCount * 3);
 const sparkCol = new Float32Array(sparkCount * 3);
 const sparkSpeed = [];
 for (let i = 0; i < sparkCount; i++) {
     sparkPos.set([(Math.random() - 0.5) * W * 0.95, Math.random() * 6, (Math.random() - 0.5) * 30], i * 3);
-    const c = new THREE.Color(BRAND[i % BRAND.length]);
+    const c = new THREE.Color(LOOK.particles.colors[i % LOOK.particles.colors.length]);
     sparkCol.set([c.r, c.g, c.b], i * 3);
-    sparkSpeed.push(0.15 + Math.random() * 0.35);
+    sparkSpeed.push(FALLING ? 0.35 + Math.random() * 0.5 : 0.15 + Math.random() * 0.35);
 }
 sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
 sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
+const sparkKind = LOOK.particles.kind;
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+    size: { spark: 0.36, ember: 0.34, snow: 0.4, petal: 0.42, leaf: 0.5, heart: 0.55, confetti: 0.36 }[sparkKind] ?? 0.4,
+    map: particleTexture(sparkKind), vertexColors: true, transparent: true, opacity: 0.9, alphaTest: 0.05, toneMapped: false, depthWrite: false,
+}));
 scene.add(sparks);
 
 // ---------- Nhân vật & bàn làm việc ----------
@@ -870,12 +891,21 @@ function animate() {
     if (!REDUCED_MOTION) {
         const arr = sparkGeo.attributes.position.array;
         for (let i = 0; i < sparkCount; i++) {
-            arr[i * 3 + 1] += sparkSpeed[i] * dt;
-            arr[i * 3] += Math.sin(t * 0.6 + i) * 0.002;
-            if (arr[i * 3 + 1] > 6.5) arr[i * 3 + 1] = 0.2;
+            if (FALLING) { // rơi xuống, đung đưa theo gió
+                arr[i * 3 + 1] -= sparkSpeed[i] * dt;
+                arr[i * 3] += Math.sin(t * 0.9 + i) * 0.006;
+                arr[i * 3 + 2] += Math.cos(t * 0.7 + i * 1.3) * 0.004;
+                if (arr[i * 3 + 1] < 0.05) arr[i * 3 + 1] = 6.5;
+            } else {
+                arr[i * 3 + 1] += sparkSpeed[i] * dt;
+                arr[i * 3] += Math.sin(t * 0.6 + i) * 0.002;
+                if (arr[i * 3 + 1] > 6.5) arr[i * 3 + 1] = 0.2;
+            }
         }
         sparkGeo.attributes.position.needsUpdate = true;
     }
+
+    season.update(dt, t, REDUCED_MOTION);
 
     // màn mở đầu: camera lướt vào văn phòng
     if (intro < 1 && !userMovedCamera) {

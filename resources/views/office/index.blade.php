@@ -8,6 +8,13 @@
     .office-hero p { margin: 4px 0 0; }
     .zone-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .zone-pills span { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--z); color: #1f2937; font-weight: 600; }
+    .theme-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -4px 0 14px; font-size: 13px; }
+    .theme-now { display: inline-flex; gap: 6px; align-items: center; padding: 5px 12px; border-radius: 999px; font-weight: 600; color: #fff;
+        background: linear-gradient(90deg, #db2777, #7c3aed); box-shadow: 0 6px 16px -8px rgba(124, 58, 237, .8); }
+    .theme-now.is-preview { background: linear-gradient(90deg, #0ea5e9, #6366f1); }
+    .theme-next { color: var(--muted); }
+    .theme-pick { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+    .theme-pick select { padding: 5px 8px; border-radius: 8px; font-size: 13px; }
 
     .office-wrap { position: relative; height: calc(100vh - 230px); min-height: 520px; border-radius: 18px; overflow: hidden;
         background: linear-gradient(180deg, #1e1b4b, #5b21b6 55%, #db2777); box-shadow: 0 20px 50px -20px rgba(91, 33, 182, .55), 0 0 0 1px rgba(255,255,255,.06) inset; }
@@ -93,10 +100,30 @@
     </div>
     <div class="actions"><a class="btn btn-secondary" href="#office-list">Xem dạng danh sách</a></div>
 </div>
+<div class="theme-bar">
+    <span class="theme-now {{ $theme['preview'] ? 'is-preview' : '' }}">
+        {{ $theme['icon'] }} {{ $theme['preview'] ? 'Đang xem thử' : 'Giao diện' }}: {{ $theme['name'] }}{{ $theme['key'] === 'tet' ? ' '.$theme['can_chi'] : '' }}
+        @if (! $theme['preview'] && $theme['until']) <small style="opacity:.85;font-weight:500">· tới {{ $theme['until'] }}</small> @endif
+    </span>
+    @if ($theme['next'])
+        <span class="theme-next">Sắp tới: {{ $theme['next']['icon'] }} <b>{{ $theme['next']['name'] }}</b> ({{ $theme['next']['date'] }}, còn {{ $theme['next']['days'] }} ngày) — chuẩn bị chiến dịch nhé!</span>
+    @endif
+    <form method="GET" action="{{ route('office') }}" class="theme-pick">
+        <label for="theme-select" class="small muted">Xem thử:</label>
+        <select id="theme-select" name="theme" onchange="this.form.submit()">
+            <option value="">Tự động theo ngày</option>
+            @foreach ($themeOptions as $key => $label)
+                <option value="{{ $key }}" @selected($theme['preview'] && $theme['key'] === $key)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <noscript><button class="btn btn-sm" type="submit">Xem</button></noscript>
+    </form>
+</div>
 
 <div class="office-wrap" id="office"
      data-state-url="{{ route('office.state') }}"
-     data-labels='@json($labels)'>
+     data-labels='@json($labels)'
+     data-theme='@json($theme)'>
     <div id="office-canvas" role="img" aria-label="Mô phỏng 3D văn phòng marketing: Creative Lab của AI Agent bên trái, Strategy Hub của AI Manager ở giữa, trường quay video phía trước, Team Hub của nhân sự bên phải"></div>
     <div id="office-labels"></div>
     <div class="o-msg" id="office-msg">Đang dựng studio…</div>
@@ -121,5 +148,5 @@
     </table>
 </div>
 
-<script type="module" src="{{ asset('js/office.js') }}?v=4"></script>
+<script type="module" src="{{ asset('js/office.js') }}?v=7"></script>
 @endsection
