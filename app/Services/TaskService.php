@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use App\Support\Notifier;
 
 /**
  * Task Management (PLAN §4): tạo, cập nhật, phân công, chuyển trạng thái, lịch sử.
@@ -32,6 +33,7 @@ class TaskService
             ]));
             $this->history($task, $user, 'created', null, $task->title);
             AuditLogger::log('task.created', $task);
+            Notifier::taskAssigned($task, $user);
 
             return $task;
         });
@@ -79,6 +81,7 @@ class TaskService
             $task->unsetRelation('assigneeUser')->unsetRelation('assigneeAgent');
             $this->history($task, $user, 'assignee', $old, $task->assigneeName());
             AuditLogger::log('task.assigned', $task, ['assignee_type' => $type, 'assignee_id' => $id]);
+            Notifier::taskAssigned($task, $user);
 
             return $task;
         });

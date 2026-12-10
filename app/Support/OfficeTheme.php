@@ -100,6 +100,44 @@ final class OfficeTheme
         ];
     }
 
+    /** Ngày lễ âm lịch thêm cho lịch nội dung (không đổi giao diện văn phòng). */
+    public const CALENDAR_LUNAR = [
+        [23, 12, 'Ông Công ông Táo', '🐟', -1],
+        [15, 1, 'Rằm tháng Giêng', '🌕', 0],
+        [5, 5, 'Tết Đoan Ngọ', '🍑', 0],
+        [15, 7, 'Lễ Vu Lan', '🪷', 0],
+    ];
+
+    /**
+     * Các ngày lễ / sự kiện marketing trong khoảng [$from, $to] để hiển thị trên lịch nội dung.
+     *
+     * @return list<array{date: string, key: string, name: string, icon: string}>
+     */
+    public static function eventsBetween(CarbonInterface $from, CarbonInterface $to): array
+    {
+        $from = CarbonImmutable::parse($from->format('Y-m-d'), 'Asia/Ho_Chi_Minh');
+        $to = CarbonImmutable::parse($to->format('Y-m-d'), 'Asia/Ho_Chi_Minh');
+        $out = [];
+        foreach ([$from, $to] as $anchor) {
+            foreach (self::windows($anchor) as $key => $list) {
+                foreach ($list as $w) {
+                    $d = $w['on']->format('Y-m-d');
+                    $out[$key.$d] = ['date' => $d, 'key' => $key, 'name' => $w['label'] ?? self::EVENTS[$key][0], 'icon' => self::EVENTS[$key][1]];
+                }
+            }
+            foreach ([$anchor->year - 1, $anchor->year, $anchor->year + 1] as $y) {
+                foreach (self::CALENDAR_LUNAR as [$day, $month, $name, $icon, $yearOffset]) {
+                    $d = LunarCalendar::toSolar($day, $month, $y + $yearOffset + ($yearOffset < 0 ? 1 : 0))->format('Y-m-d');
+                    $out['lunar'.$name.$d] = ['date' => $d, 'key' => 'lunar', 'name' => $name, 'icon' => $icon];
+                }
+            }
+        }
+        $out = array_filter($out, fn ($e) => $e['date'] >= $from->format('Y-m-d') && $e['date'] <= $to->format('Y-m-d'));
+        usort($out, fn ($a, $b) => [$a['date'], $a['name']] <=> [$b['date'], $b['name']]);
+
+        return array_values($out);
+    }
+
     /** Mùa theo khí hậu miền Bắc: xuân 2–4, hè 5–7, thu 8–10, đông 11–1. */
     public static function season(CarbonInterface $day): string
     {

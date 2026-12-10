@@ -12,7 +12,7 @@
     <h2>Yêu cầu lập kế hoạch</h2>
     <div class="alert alert-ai small">AI chỉ đề xuất. Không có bài đăng, quảng cáo hay chi tiêu nào được thực hiện tự động. Đừng nhập mật khẩu, API key hoặc dữ liệu cá nhân không cần thiết.</div>
     <div class="field"><label for="objective">Mục tiêu kinh doanh / Marketing *</label>
-        <textarea id="objective" name="objective" required minlength="10" placeholder="VD: Tăng 30% khách hàng tiềm năng B2B cho phần mềm kế toán trong quý 1">{{ old('objective') }}</textarea></div>
+        <textarea id="objective" name="objective" required minlength="10" placeholder="VD: Tăng 30% khách hàng tiềm năng B2B cho phần mềm kế toán trong quý 1">{{ old('objective', request('objective')) }}</textarea></div>
     <div class="grid grid-2">
         <div class="field"><label for="campaign_id">Chiến dịch liên quan</label>
             <select id="campaign_id" name="campaign_id"><option value="">(không gắn chiến dịch)</option>
@@ -33,7 +33,7 @@
                 <label for="budget_currency" class="d-none">Tiền tệ</label>
                 <input id="budget_currency" type="text" name="budget_currency" value="{{ old('budget_currency', 'VND') }}" maxlength="3" style="width:70px"></div></div>
         <div class="field"><label>Thời gian thực hiện</label>
-            <div class="inline-form"><input aria-label="Bắt đầu" type="date" name="period_start" value="{{ old('period_start') }}"> – <input aria-label="Kết thúc" type="date" name="period_end" value="{{ old('period_end') }}"></div></div>
+            <div class="inline-form"><input aria-label="Bắt đầu" type="date" name="period_start" value="{{ old('period_start', request('period_start')) }}"> – <input aria-label="Kết thúc" type="date" name="period_end" value="{{ old('period_end', request('period_end')) }}"></div></div>
     </div>
     <div class="field"><label for="brand_notes">Thông tin thương hiệu / sản phẩm tham chiếu</label>
         <textarea id="brand_notes" name="brand_notes">{{ old('brand_notes') }}</textarea></div>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\AiBudget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -21,6 +22,11 @@ class VideoUsage extends Model
     protected function casts(): array
     {
         return ['meta' => 'array', 'seconds' => 'integer', 'cost_usd' => 'float'];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(fn (VideoUsage $u) => rescue(fn () => AiBudget::checkAlerts($u->organization_id)));
     }
 
     public function videoProject(): BelongsTo

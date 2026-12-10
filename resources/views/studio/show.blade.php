@@ -66,6 +66,8 @@
 @elseif($video->status === 'published')
     <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->format('d/m/Y H:i') }}.
         @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@else <span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@endif</div>
+@elseif($video->status === 'scheduled')
+    <div class="alert alert-info" role="status">⏰ Đã duyệt. Quản lý Fanpage sẽ tự đăng lên <strong>{{ $video->socialAccount?->name }}</strong> lúc <strong>{{ $video->scheduled_at?->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</strong> (giờ Việt Nam).</div>
 @elseif($video->status === 'pending_approval')
     <div class="alert alert-ai">⚠️ Video và caption do AI tạo, <strong>chưa được duyệt</strong>. Hãy xem kỹ nội dung, số liệu và hình ảnh trước khi duyệt đăng.</div>
 @elseif($video->status === 'changes_requested')
@@ -185,6 +187,33 @@
 <div class="grid grid-2">
     <div class="card">
         <h2>Phê duyệt đăng fanpage</h2>
+        @php
+            $tz = 'Asia/Ho_Chi_Minh';
+            $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($video->status, ['publishing', 'published', 'rejected'], true);
+        @endphp
+        <div class="schedule-box">
+            <p class="small"><strong>⏰ Giờ đăng:</strong>
+                @if($video->scheduled_at) {{ $video->scheduled_at->setTimezone($tz)->format('H:i d/m/Y') }} (giờ Việt Nam)
+                @else <span class="muted">đăng ngay khi được duyệt</span>@endif</p>
+            @if($canSchedule)
+                <form method="POST" action="{{ route('studio.schedule', $video) }}" class="actions" style="align-items:flex-end">
+                    @csrf
+                    <div class="field" style="margin:0"><label for="scheduled_at" class="small">Hẹn giờ đăng</label>
+                        <input type="datetime-local" id="scheduled_at" name="scheduled_at" required
+                               value="{{ $video->scheduled_at?->setTimezone($tz)->format('Y-m-d\TH:i') }}" min="{{ now($tz)->format('Y-m-d\TH:i') }}"></div>
+                    <button class="btn btn-secondary btn-sm" name="action" value="set">{{ $video->scheduled_at ? 'Đổi giờ' : 'Hẹn giờ' }}</button>
+                </form>
+                <div class="actions" style="margin-top:6px">
+                    @if($video->status === 'scheduled')
+                        <form method="POST" action="{{ route('studio.schedule', $video) }}">@csrf
+                            <button class="btn btn-sm" name="action" value="now" onclick="return confirm('Đăng video lên fanpage ngay bây giờ?')">📘 Đăng ngay</button></form>
+                    @elseif($video->scheduled_at)
+                        <form method="POST" action="{{ route('studio.schedule', $video) }}">@csrf
+                            <button class="btn btn-secondary btn-sm" name="action" value="clear">Bỏ hẹn giờ</button></form>
+                    @endif
+                </div>
+            @endif
+        </div>
         @if($approval)
             <p>Trạng thái: @include('partials.status', ['value' => $approval->status, 'label' => $approval->statusLabel()])
                 @if($approval->decider) · {{ $approval->decider->name }} lúc {{ $approval->decided_at?->format('d/m/Y H:i') }}@endif</p>
@@ -195,7 +224,11 @@
                     <div class="field"><label for="comment">Nhận xét (bắt buộc khi từ chối hoặc yêu cầu chỉnh sửa)</label>
                         <textarea id="comment" name="comment"></textarea></div>
                     <div class="actions">
-                        <button class="btn btn-success" name="action" value="approve" onclick="return confirm('Duyệt và đăng video này lên fanpage {{ $video->socialAccount?->name }}?')">✓ Duyệt &amp; đăng fanpage</button>
+                        <button class="btn btn-success" name="action" value="approve" @if($video->scheduled_at && $video->scheduled_at->isFuture())
+                            onclick="return confirm('Duyệt video này? Video sẽ tự đăng lên fanpage {{ $video->socialAccount?->name }} lúc {{ $video->scheduled_at->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}.')">✓ Duyệt &amp; hẹn giờ đăng</button>
+                        @else
+                            onclick="return confirm('Duyệt và đăng video này lên fanpage {{ $video->socialAccount?->name }}?')">✓ Duyệt &amp; đăng fanpage</button>
+                        @endif
                         <button class="btn btn-secondary" name="action" value="request_changes">↺ Yêu cầu chỉnh sửa</button>
                         <button class="btn btn-danger" name="action" value="reject" onclick="return confirm('Từ chối video này?')">✕ Từ chối</button>
                         <button class="btn btn-secondary" name="action" value="comment">Gửi nhận xét</button>

@@ -27,12 +27,15 @@ php artisan key:generate
 php artisan migrate --seed
 ```
 
-Chạy ứng dụng (2 terminal):
+Chạy ứng dụng (3 terminal):
 
 ```bash
 php artisan serve          # http://127.0.0.1:8000
 php artisan queue:work     # bắt buộc: AI Manager chạy nền qua queue
+php artisan schedule:work  # bắt buộc nếu dùng hẹn giờ đăng + nhắc việc quá hạn
 ```
+
+Trên server thay `schedule:work` bằng cron mỗi phút: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`.
 
 ### Tài khoản mẫu (mật khẩu: `password`)
 
@@ -147,3 +150,10 @@ Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. 
 6. Nếu lỗi giữa chừng, bấm **Làm lại phim** để làm tiếp từ cảnh bị lỗi. Các cảnh đã xong sẽ không bị tạo lại nên không tốn thêm tiền.
 7. Video vẫn phải được duyệt rồi mới đăng lên fanpage.
 8. Khi đăng lên fanpage thật, app **upload trực tiếp file** lên `graph-video.facebook.com`, nên đăng được ngay cả khi app chạy ở localhost. File tối đa 1 GB. Video nằm ở URL công khai bên ngoài thì vẫn gửi bằng `file_url`.
+
+## Thông báo, lịch nội dung, hẹn giờ đăng, ngân sách AI
+
+- **Thông báo (🔔 trên thanh trên cùng)**: báo khi có việc cần duyệt, khi được duyệt / bị từ chối / yêu cầu sửa, khi phim làm xong hoặc lỗi, khi video đã đăng hoặc đăng lỗi, khi được giao nhiệm vụ, khi Agent nộp kết quả, khi nhiệm vụ quá hạn (8:00 mỗi sáng, `NOTIFY_OVERDUE_AT`) và khi ngân sách AI chạm ngưỡng. Muốn gửi kèm email: đặt `NOTIFY_MAIL=true` và cấu hình `MAIL_*` trong `.env`.
+- **Lịch nội dung (`/calendar`)**: lịch tháng gồm ngày lễ Việt Nam (âm + dương lịch), video hẹn giờ / đã đăng, deadline nhiệm vụ, ngày chạy chiến dịch. Cột phải gợi ý các dịp lễ sắp tới kèm nút **Lập kế hoạch với AI** (điền sẵn mục tiêu và hạn chót).
+- **Hẹn giờ đăng**: chọn giờ (giờ Việt Nam) khi tạo video hoặc trên trang video. Duyệt xong video chuyển sang **Đã duyệt · hẹn giờ đăng** và lệnh `studio:publish-scheduled` (chạy mỗi phút) sẽ đăng đúng giờ. Có nút **Đăng ngay**. Video vẫn bắt buộc phải được duyệt.
+- **Ngân sách AI theo tháng**: tính chung chi phí viết chữ + làm video. Admin chỉnh ở **Token & chi phí → Ngân sách AI** (để trống = dùng `AI_MONTHLY_BUDGET_USD`, 0 = không giới hạn). Cảnh báo Admin/Manager khi đạt ngưỡng (mặc định 80%) và khi hết; hết ngân sách thì chặn lập kế hoạch, viết kịch bản và làm phim mới (kể cả dừng giữa chừng khi đang làm phim Gemini).

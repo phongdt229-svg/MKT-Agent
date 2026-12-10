@@ -9,6 +9,9 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FanpageController;
+use App\Http\Controllers\Web\BudgetController;
+use App\Http\Controllers\Web\CalendarController;
+use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\ReportController;
@@ -27,6 +30,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('office', [OfficeController::class, 'index'])->name('office');
     Route::get('office/state', [OfficeController::class, 'state'])->name('office.state');
+
+    // Thông báo nội bộ
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read_all');
+    Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereUuid('id');
+
+    // Lịch nội dung: bài hẹn giờ, bài đã đăng, deadline, chiến dịch, ngày lễ
+    Route::get('calendar', CalendarController::class)->name('calendar');
 
     Route::resource('campaigns', CampaignController::class);
 
@@ -65,6 +77,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('studio/{video}/render', [StudioController::class, 'render'])->name('studio.render');
     Route::post('studio/{video}/decision', [StudioController::class, 'decide'])->name('studio.decide');
     Route::post('studio/{video}/retry-publish', [StudioController::class, 'retryPublish'])->name('studio.retry');
+    Route::post('studio/{video}/schedule', [StudioController::class, 'schedule'])->name('studio.schedule');
 
     Route::resource('fanpages', FanpageController::class)->except(['show', 'destroy'])->parameters(['fanpages' => 'fanpage']);
     Route::post('fanpages/{fanpage}/test', [FanpageController::class, 'test'])->name('fanpages.test')->middleware('throttle:ai');
@@ -80,4 +93,5 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
     Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
+    Route::put('admin/budget', [BudgetController::class, 'update'])->name('admin.budget');
 });

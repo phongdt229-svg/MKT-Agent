@@ -20,6 +20,7 @@
             @endcan
             <a href="{{ route('tasks.index') }}" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
             <a href="{{ route('tasks.board') }}" @class(['active' => request()->routeIs('tasks.board')])>Bảng Kanban</a>
+            <a href="{{ route('calendar') }}" @class(['active' => request()->routeIs('calendar')])>📅 Lịch nội dung</a>
             @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
@@ -57,6 +58,18 @@
     </aside>
     <div class="main">
         <header class="topbar">
+            @php($unreadCount = auth()->user()->unreadNotifications()->count())
+            <details class="bell" id="bell" data-summary="{{ route('notifications.summary') }}">
+                <summary aria-label="Thông báo ({{ $unreadCount }} chưa đọc)">🔔<span class="bell-count" id="bell-count" @if(! $unreadCount) hidden @endif>{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span></summary>
+                <div class="bell-panel">
+                    <header>Thông báo
+                        <form method="POST" action="{{ route('notifications.read_all') }}">@csrf <button class="btn btn-secondary btn-sm" type="submit">Đọc hết</button></form>
+                    </header>
+                    <div id="bell-list"><p class="small muted" style="padding:14px">Đang tải…</p></div>
+                    <footer><a href="{{ route('notifications.index') }}">Xem tất cả thông báo →</a></footer>
+                </div>
+            </details>
+            <a href="{{ route('calendar') }}" class="btn btn-secondary btn-sm" title="Lịch nội dung">📅 Lịch</a>
             <span>{{ auth()->user()->name }} <span class="badge">{{ auth()->user()->roleLabel() }}</span></span>
             <form method="POST" action="{{ route('logout') }}">@csrf <button class="btn btn-secondary btn-sm">Đăng xuất</button></form>
         </header>
@@ -69,9 +82,36 @@
                     <ul class="clean">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
                 </div>
             @endif
+            @include('partials.budget_banner')
             @yield('content')
         </main>
     </div>
 </div>
+<script>
+// Chuông thông báo: mở thì tải danh sách mới nhất; tự cập nhật số chưa đọc mỗi 60 giây.
+(() => {
+    const bell = document.getElementById('bell');
+    if (!bell) return;
+    const count = document.getElementById('bell-count'), list = document.getElementById('bell-list');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    async function load(render) {
+        try {
+            const res = await fetch(bell.dataset.summary, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!res.ok) return;
+            const data = await res.json();
+            count.hidden = !data.unread;
+            count.textContent = data.unread > 99 ? '99+' : data.unread;
+            if (render) {
+                list.innerHTML = data.latest.length ? data.latest.map((n) => `<a class="notice-row ${n.read ? '' : 'is-unread'}" href="${esc(n.open)}">
+                    <span class="notice-ic">${esc(n.icon)}</span><span class="notice-txt"><b>${esc(n.title)}</b><span class="small muted">${esc(n.body)}</span>
+                    <span class="small muted">${esc(n.ago)}</span></span></a>`).join('') : '<p class="small muted" style="padding:14px">Chưa có thông báo nào.</p>';
+            }
+        } catch (e) { /* mạng lỗi: thử lại lần sau */ }
+    }
+    bell.addEventListener('toggle', () => { if (bell.open) load(true); });
+    document.addEventListener('click', (e) => { if (bell.open && !bell.contains(e.target)) bell.open = false; });
+    setInterval(() => { if (!document.hidden) load(bell.open); }, 60000);
+})();
+</script>
 </body>
 </html>

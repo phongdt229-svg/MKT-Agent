@@ -13,6 +13,7 @@ use App\Services\Ai\AiManagerService;
 use App\Services\Studio\StudioService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use App\Support\Notifier;
 
 /**
  * Approval Workflow (PLAN §6.5). Mọi quyết định đều ghi approval_events và Audit Log.
@@ -47,20 +48,23 @@ class ApprovalService
         }
 
         if ($approval->subject instanceof VideoProject) {
-            return match ($action) {
+            $result = match ($action) {
                 'approve' => $this->studio->approve($approval, $user, $comment),
                 'reject' => $this->studio->reject($approval, $user, $comment),
                 'request_changes' => $this->studio->requestChanges($approval, $user, $comment),
                 default => throw new BusinessRuleException('Hành động không hợp lệ.', 'INVALID_ACTION'),
             };
+        } else {
+            $result = match ($action) {
+                'approve' => $this->approve($approval, $user, $comment),
+                'reject' => $this->reject($approval, $user, $comment),
+                'request_changes' => $this->requestChanges($approval, $user, $comment),
+                default => throw new BusinessRuleException('Hành động không hợp lệ.', 'INVALID_ACTION'),
+            };
         }
+        Notifier::approvalDecided($result, $user, $action, $comment);
 
-        return match ($action) {
-            'approve' => $this->approve($approval, $user, $comment),
-            'reject' => $this->reject($approval, $user, $comment),
-            'request_changes' => $this->requestChanges($approval, $user, $comment),
-            default => throw new BusinessRuleException('Hành động không hợp lệ.', 'INVALID_ACTION'),
-        };
+        return $result;
     }
 
     public function assertCanDecide(Approval $approval, User $user): void

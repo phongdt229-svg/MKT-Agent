@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\AiBudget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -49,6 +50,12 @@ class AiRun extends Model
     protected static function booted(): void
     {
         static::creating(fn (AiRun $run) => $run->uuid ??= (string) Str::uuid());
+        // Ghi nhận chi phí → kiểm tra ngưỡng cảnh báo ngân sách tháng
+        static::saved(function (AiRun $run) {
+            if ($run->wasChanged('estimated_cost') && (float) $run->estimated_cost > 0) {
+                rescue(fn () => AiBudget::checkAlerts($run->organization_id));
+            }
+        });
     }
 
     public function plan(): BelongsTo

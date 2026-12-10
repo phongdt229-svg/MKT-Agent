@@ -22,6 +22,7 @@ class VideoProject extends Model
         'rendering' => 'AI đang làm phim',
         'pending_approval' => 'Chờ duyệt đăng',
         'changes_requested' => 'Cần chỉnh sửa',
+        'scheduled' => 'Đã duyệt · hẹn giờ đăng',
         'publishing' => 'Đang đăng fanpage',
         'published' => 'Đã đăng',
         'publish_failed' => 'Đăng thất bại',
@@ -41,6 +42,7 @@ class VideoProject extends Model
         'script_version', 'script_source', 'video_provider', 'video_job_ref', 'video_url', 'video_is_mock', 'video_clips', 'video_cost_usd',
         'render_attempts', 'render_started_at', 'rendered_at', 'post_id', 'post_url', 'published_at',
         'last_error', 'requested_by',
+        'scheduled_at',
     ];
 
     protected $attributes = [
@@ -65,6 +67,7 @@ class VideoProject extends Model
             'render_started_at' => 'datetime',
             'rendered_at' => 'datetime',
             'published_at' => 'datetime',
+            'scheduled_at' => 'datetime',
         ];
     }
 

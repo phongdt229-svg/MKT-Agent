@@ -2,6 +2,7 @@
 
 namespace App\Services\Studio\Video;
 
+use App\Support\AiBudget;
 use App\Models\VideoProject;
 use App\Models\VideoUsage;
 use App\Services\Ai\ProviderException;
@@ -88,6 +89,12 @@ class GeminiVideoGenerator implements VideoGenerator
             $project->update(['video_clips' => $state]);
 
             $uri = $clip['uri'] ?? null;
+            // Hết ngân sách tháng giữa chừng → dừng, cảnh đã làm được giữ lại để làm tiếp sau
+            if (! $uri && ($reason = AiBudget::blockReason($project->organization_id, $clip['seconds'] * self::ratePerSecond($cfg['resolution'])))) {
+                $state['clips'][$i] = ['status' => 'pending', 'seconds' => $clip['seconds']];
+                $project->update(['video_clips' => $state]);
+                throw new ProviderException($reason, 'AI_BUDGET_EXCEEDED');
+            }
             try {
                 $bytes = $uri
                     ? $this->download($uri, $cfg)

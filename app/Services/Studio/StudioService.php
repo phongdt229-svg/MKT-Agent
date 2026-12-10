@@ -2,6 +2,8 @@
 
 namespace App\Services\Studio;
 
+use App\Services\Studio\Video\GeminiVideoGenerator;
+use App\Support\AiBudget;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\PublishVideoJob;
 use App\Jobs\RenderVideoJob;
@@ -23,6 +25,7 @@ use App\Services\Studio\Publishing\MockPublisher;
 use App\Services\Studio\Publishing\Publisher;
 use App\Services\Studio\Video\VideoGenerator;
 use Illuminate\Support\Facades\DB;
+use App\Support\Notifier;
 
 /**
  * Phòng sản xuất nội dung:
@@ -49,6 +52,7 @@ class StudioService
             'duration_seconds' => $data['duration_seconds'] ?? config('studio.default_duration', 120),
             'aspect_ratio' => '16:9',
             'auto_render' => (bool) ($data['auto_render'] ?? true),
+            'scheduled_at' => $data['scheduled_at'] ?? null,
             'requested_by' => $user->id,
         ]);
         AuditLogger::log('video.created', $project);
@@ -215,6 +219,7 @@ class StudioService
         if (! $project->canRender()) {
             throw new BusinessRuleException('Chỉ làm phim được khi đã có kịch bản và video chưa gửi duyệt.', 'VIDEO_CANNOT_RENDER', 409);
         }
+        AiBudget::assertCanSpend($project->organization_id, $this->estimateRenderCost($project));
         $this->beginRender($project);
         AuditLogger::log('video.render_requested', $project);
 
@@ -230,6 +235,11 @@ class StudioService
 
             return;
         }
+        if ($reason = AiBudget::blockReason($project->organization_id, $this->estimateRenderCost($project))) {
+            $project->update(['last_error' => 'Chưa làm phim: '.$reason]);
+
+            return;
+        }
 
         $project->update([
             'status' => 'rendering', 'video_provider' => config('studio.video.driver'), 'video_job_ref' => null,
@@ -237,6 +247,17 @@ class StudioService
             'render_attempts' => 0, 'render_started_at' => now(), 'last_error' => null,
         ]);
         RenderVideoJob::dispatch($project->id)->afterCommit();
+    }
+
+    /** Chi phí làm phim ước tính (USD) theo dịch vụ đang cấu hình; Mock = 0. */
+    public function estimateRenderCost(VideoProject $project): float
+    {
+        if (config('studio.video.driver') !== 'gemini') {
+            return 0.0;
+        }
+        $seconds = array_sum(array_map(fn ($s) => GeminiVideoGenerator::clipSeconds($s['duration_seconds'] ?? 8), $project->script['scenes'] ?? []));
+
+        return round($seconds * GeminiVideoGenerator::ratePerSecond(config('studio.video.gemini.resolution')), 4);
     }
 
     /** Gọi từ RenderVideoJob: gửi job / kiểm tra tiến độ. Trả về true nếu cần kiểm tra lại. */
@@ -288,6 +309,7 @@ class StudioService
                 AuditLogger::log('video.rendered', $project, ['provider' => $project->video_provider, 'cost_usd' => (float) $project->video_cost_usd]);
             }
             $this->submitForApproval($project);
+            Notifier::video($project, 'video_rendered', 'Video đã làm xong: '.$project->title, 'Phim đã dựng xong và được gửi tới người phê duyệt.', '🎬');
         });
 
         return false;
@@ -297,6 +319,7 @@ class StudioService
     {
         $project->update(['status' => 'script_ready', 'last_error' => 'Làm phim thất bại: '.mb_substr($message, 0, 900)]);
         AuditLogger::log('video.render_failed', $project, ['message' => $message]);
+        Notifier::video($project, 'video_render_failed', 'Làm phim thất bại: '.$project->title, mb_substr($message, 0, 300), '⚠️');
     }
 
     public function videoGenerator(): VideoGenerator
@@ -318,6 +341,7 @@ class StudioService
         if ($approval && in_array($approval->status, ['pending', 'changes_requested'], true)) {
             $approval->update(['status' => 'pending', 'subject_version' => $project->script_version]);
             $approval->events()->create(['action' => 'resubmitted', 'subject_version' => $project->script_version]);
+            Notifier::approvalRequested($approval);
 
             return;
         }
@@ -331,6 +355,7 @@ class StudioService
             'requested_by' => $project->requested_by,
         ]);
         $approval->events()->create(['actor_id' => $project->requested_by, 'action' => 'submitted', 'subject_version' => $project->script_version]);
+        Notifier::approvalRequested($approval);
     }
 
     public function approve(Approval $approval, User $user, ?string $comment): Approval
@@ -348,9 +373,15 @@ class StudioService
             $approval->events()->create([
                 'actor_id' => $user->id, 'action' => 'approved', 'subject_version' => $approval->subject_version, 'comment' => $comment,
             ]);
-            $project->update(['status' => 'publishing', 'last_error' => null]);
             AuditLogger::log('approval.approved', $approval, ['video_project_id' => $project->id, 'version' => $approval->subject_version]);
-            PublishVideoJob::dispatch($project->id)->afterCommit();
+            if ($project->scheduled_at && $project->scheduled_at->isFuture()) {
+                // Hẹn giờ: chờ lệnh studio:publish-scheduled (chạy mỗi phút) đăng đúng giờ
+                $project->update(['status' => 'scheduled', 'last_error' => null]);
+                AuditLogger::log('video.scheduled', $project, ['scheduled_at' => $project->scheduled_at->toIso8601String()]);
+            } else {
+                $project->update(['status' => 'publishing', 'last_error' => null]);
+                PublishVideoJob::dispatch($project->id)->afterCommit();
+            }
         });
 
         return $approval->fresh();
@@ -426,6 +457,7 @@ class StudioService
             }
             $project->update(['status' => 'publish_failed', 'last_error' => 'Đăng fanpage thất bại: '.$e->getMessage()]);
             AuditLogger::log('video.publish_failed', $project, ['code' => $e->errorCode]);
+            Notifier::video($project, 'video_publish_failed', 'Đăng fanpage thất bại: '.$project->title, $e->getMessage(), '⚠️');
 
             return;
         }
@@ -435,6 +467,67 @@ class StudioService
             'published_at' => now(), 'last_error' => null,
         ]);
         AuditLogger::log('video.published', $project, ['post_id' => $result->postId, 'fanpage' => $account->name, 'mode' => $account->mode]);
+        Notifier::video($project, 'video_published', 'Đã đăng fanpage: '.$project->title, 'Video đã lên fanpage "'.$account->name.'"'.($account->isLive() ? '.' : ' (giả lập).'), '📣');
+    }
+
+    /**
+     * Đặt / đổi giờ đăng ($at = null: bỏ hẹn giờ), hoặc đăng ngay video đã duyệt đang chờ giờ ($publishNow).
+     * Video đã duyệt mà đặt giờ đã qua → không cho, tránh đăng ngoài ý muốn.
+     */
+    public function schedule(VideoProject $project, User $user, ?\DateTimeInterface $at, bool $publishNow = false): VideoProject
+    {
+        if ($publishNow) {
+            if ($project->status !== 'scheduled') {
+                throw new BusinessRuleException('Chỉ đăng ngay được video đã duyệt và đang chờ giờ đăng.', 'VIDEO_NOT_SCHEDULED', 409);
+            }
+            $this->assertPublishable($project);
+            $project->update(['status' => 'publishing', 'scheduled_at' => now(), 'last_error' => null]);
+            AuditLogger::log('video.publish_now', $project);
+            PublishVideoJob::dispatch($project->id)->afterCommit();
+
+            return $project->fresh();
+        }
+        if (in_array($project->status, ['publishing', 'published', 'rejected'], true)) {
+            throw new BusinessRuleException('Video đã đăng / đang đăng / bị từ chối nên không đổi giờ được.', 'VIDEO_SCHEDULE_LOCKED', 409);
+        }
+        if ($at !== null && $at <= now()) {
+            throw new BusinessRuleException('Giờ đăng phải ở tương lai.', 'SCHEDULE_IN_PAST', 422);
+        }
+        if ($project->status === 'scheduled' && $at === null) {
+            throw new BusinessRuleException('Video đã duyệt: hãy chọn giờ mới hoặc bấm "Đăng ngay".', 'SCHEDULE_REQUIRED', 422);
+        }
+        $project->update(['scheduled_at' => $at]);
+        AuditLogger::log('video.schedule_changed', $project, ['scheduled_at' => $at?->format(DATE_ATOM)]);
+
+        return $project->fresh();
+    }
+
+    /** Lệnh chạy mỗi phút: đăng các video đã duyệt tới giờ hẹn. Trả về số video được đưa vào hàng đợi đăng. */
+    public function publishDue(): int
+    {
+        $count = 0;
+        VideoProject::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())
+            ->orderBy('scheduled_at')->limit(50)->get()
+            ->each(function (VideoProject $project) use (&$count) {
+                $claimed = VideoProject::withoutGlobalScopes()->whereKey($project->id)->where('status', 'scheduled')
+                    ->update(['status' => 'publishing', 'last_error' => null]); // khóa lạc quan: không đăng 2 lần
+                if (! $claimed) {
+                    return;
+                }
+                try {
+                    $this->assertPublishable($project);
+                } catch (BusinessRuleException $e) {
+                    $project->forceFill(['status' => 'publish_failed', 'last_error' => 'Đăng theo lịch thất bại: '.$e->getMessage()])->save();
+                    AuditLogger::log('video.publish_failed', $project, ['code' => $e->errorCode, 'scheduled' => true]);
+                    Notifier::video($project, 'video_publish_failed', 'Đăng theo lịch thất bại: '.$project->title, $e->getMessage(), '⚠️');
+
+                    return;
+                }
+                PublishVideoJob::dispatch($project->id);
+                $count++;
+            });
+
+        return $count;
     }
 
     public function retryPublish(VideoProject $project, User $user): VideoProject

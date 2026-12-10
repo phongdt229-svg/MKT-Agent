@@ -50,10 +50,15 @@ class StudioController extends Controller
             'campaign_id' => ['nullable', 'integer', Rule::exists('campaigns', 'id')->where('organization_id', $org)],
             'social_account_id' => ['nullable', 'integer', Rule::exists('social_accounts', 'id')->where('organization_id', $org)->where('enabled', true)],
             'auto_render' => 'nullable|boolean',
+            'scheduled_at' => 'nullable|date_format:Y-m-d\\TH:i',
         ], [], [
-            'title' => 'tên video', 'brief' => 'nội dung yêu cầu', 'duration_seconds' => 'thời lượng', 'social_account_id' => 'fanpage',
+            'title' => 'tên video', 'brief' => 'nội dung yêu cầu', 'duration_seconds' => 'thời lượng', 'social_account_id' => 'fanpage', 'scheduled_at' => 'giờ đăng',
         ]);
         $data['auto_render'] = $request->boolean('auto_render');
+        $data['scheduled_at'] = self::localTime($data['scheduled_at'] ?? null);
+        if ($data['scheduled_at'] && $data['scheduled_at']->isPast()) {
+            return back()->withInput()->withErrors(['scheduled_at' => 'Giờ đăng phải ở tương lai.']);
+        }
 
         $project = $this->studio->create($request->user(), $data);
 
@@ -126,6 +131,34 @@ class StudioController extends Controller
             : 'Đã lưu kịch bản mới. Cảnh quay thay đổi nên cần bấm "Làm phim" lại.';
 
         return redirect()->route('studio.show', $video)->with('success', $message);
+    }
+
+    /** Đặt / đổi / bỏ giờ đăng, hoặc đăng ngay video đã duyệt đang chờ giờ. */
+    public function schedule(Request $request, VideoProject $video)
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('studio.produce') || $user->hasPermission('approvals.decide'), 403);
+        $data = $request->validate([
+            'action' => 'required|in:set,clear,now',
+            'scheduled_at' => 'required_if:action,set|nullable|date_format:Y-m-d\\TH:i',
+        ], [], ['scheduled_at' => 'giờ đăng']);
+
+        $this->studio->schedule($video, $user, $data['action'] === 'set' ? self::localTime($data['scheduled_at']) : null, $data['action'] === 'now');
+        $message = match ($data['action']) {
+            'now' => 'Đang đăng video lên fanpage…',
+            'clear' => 'Đã bỏ hẹn giờ: video sẽ đăng ngay khi được duyệt.',
+            default => 'Đã hẹn giờ đăng lúc '.self::localTime($data['scheduled_at'])->setTimezone(self::TZ)->format('H:i d/m/Y').'.',
+        };
+
+        return redirect()->route('studio.show', $video)->with('success', $message);
+    }
+
+    private const TZ = 'Asia/Ho_Chi_Minh';
+
+    /** Giờ người dùng nhập (giờ Việt Nam, ô datetime-local) → thời điểm lưu DB (UTC). */
+    private static function localTime(?string $value): ?\Carbon\CarbonImmutable
+    {
+        return $value ? \Carbon\CarbonImmutable::createFromFormat('Y-m-d\\TH:i', $value, self::TZ)->utc() : null;
     }
 
     public function rewrite(Request $request, VideoProject $video)

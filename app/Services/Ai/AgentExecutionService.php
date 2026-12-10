@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\TaskService;
 use Illuminate\Support\Facades\DB;
+use App\Support\Notifier;
 
 /**
  * Giai đoạn 6 — Agent Execution.
@@ -159,6 +160,7 @@ class AgentExecutionService
                 $this->setStatus($task, null, 'review', "{$agent->name} đã nộp kết quả v{$deliverable->version}");
             }
             $task->update(['execution_status' => 'awaiting_review']);
+            Notifier::deliverableReady($task, $agent->name);
         });
     }
 

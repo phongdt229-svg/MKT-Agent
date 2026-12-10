@@ -27,3 +27,33 @@ Artisan::command('demo:reset {--force : Không hỏi xác nhận}', function () 
 
     return 0;
 })->purpose('Tạo lại DB local với dữ liệu mẫu đầy đủ chức năng');
+
+/*
+| Tác vụ định kỳ — cần chạy bộ lập lịch:
+|   local:  php artisan schedule:work
+|   server: cron mỗi phút  * * * * * php /path/artisan schedule:run
+*/
+Artisan::command('studio:publish-scheduled', function (App\Services\Studio\StudioService $studio) {
+    $n = $studio->publishDue();
+    $this->info($n ? "Đã đưa {$n} video tới giờ hẹn vào hàng đợi đăng fanpage." : 'Không có video nào tới giờ đăng.');
+})->purpose('Đăng các video đã duyệt tới giờ hẹn');
+
+Artisan::command('tasks:notify-overdue', function () {
+    $sent = 0;
+    App\Models\Task::withoutGlobalScopes()->whereNotNull('due_at')->where('due_at', '<', now())
+        ->whereNotIn('status', ['done', 'cancelled'])->orderBy('id')
+        ->each(function (App\Models\Task $task) use (&$sent) {
+            // mỗi nhiệm vụ chỉ nhắc 1 lần/ngày
+            $already = Illuminate\Notifications\DatabaseNotification::query()
+                ->where('data->kind', 'task_overdue')->where('data->meta->task_id', $task->id)
+                ->where('created_at', '>=', now()->startOfDay())->exists();
+            if (! $already) {
+                App\Support\Notifier::taskOverdue($task);
+                $sent++;
+            }
+        });
+    $this->info("Đã nhắc {$sent} nhiệm vụ quá hạn.");
+})->purpose('Nhắc nhiệm vụ quá hạn (mỗi ngày)');
+
+Illuminate\Support\Facades\Schedule::command('studio:publish-scheduled')->everyMinute()->withoutOverlapping();
+Illuminate\Support\Facades\Schedule::command('tasks:notify-overdue')->dailyAt(config('notify.overdue_at'))->timezone('Asia/Ho_Chi_Minh');
