@@ -217,6 +217,21 @@ export function setArms(p, pose, t = 0, ph = 0) {
         case 'pingpong': set(aR, 1.0 + Math.sin(t * 7 + ph) * 0.45, 0.8, -0.1); set(aL, 0.35, 0.6, 0.15); break;
         case 'arcade': set(aL, 0.85 + Math.sin(t * 12) * 0.06, 0.9, 0.1); set(aR, 0.85 + Math.sin(t * 14) * 0.06, 0.9, -0.1); break;
         case 'chill': set(aL, 0.3, 1.1, 0.12); set(aR, 0.3, 1.1, -0.12); break;
+        case 'eat': { // tay phải đưa thức ăn lên miệng, tay trái tì bàn
+            const k = Math.max(0, Math.sin(t * 2.2 + ph));
+            set(aL, 0.6, 1.0, 0.08); set(aR, 0.6 + k * 0.5, 1.1 + k * 1.0, -0.12);
+            break;
+        }
+        case 'lift': { // tập tạ tay: co duỗi khuỷu luân phiên
+            const k = (s) => (Math.sin(t * 3 + ph + s) * 0.5 + 0.5) * 1.9;
+            set(aL, 0.15, 0.3 + k(0), 0.12); set(aR, 0.15, 0.3 + k(Math.PI), -0.12);
+            break;
+        }
+        case 'stretch': { // giãn cơ / yoga: hai tay giơ cao, nghiêng người
+            const s = Math.sin(t * 0.9 + ph) * 0.2;
+            set(aL, 2.9, 0.1, 0.2 + s); set(aR, 2.9, 0.1, -0.2 + s);
+            break;
+        }
         default: set(aL, 0.05, 0.15, 0.05); set(aR, 0.05, 0.15, -0.05);
     }
 }

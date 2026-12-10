@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=2';
+import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=3';
 import { seasonLook, createSeason, particleTexture } from './office-season.js?v=3';
+import { buildAmenities, AMENITY_DEPTH } from './office-amenities.js?v=2';
 
 const root = document.getElementById('office');
 const canvasHost = document.getElementById('office-canvas');
@@ -62,7 +63,7 @@ if (renderer) {
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2.1;
     controls.minDistance = 7;
-    controls.maxDistance = 70;
+    controls.maxDistance = 95;
 }
 
 // ---------- Texture vẽ bằng canvas (không cần file ảnh) ----------
@@ -231,6 +232,7 @@ const room = new THREE.Group();
 scene.add(room);
 let roomKey = '';
 let gameSpots = []; // điểm chơi/đi dạo của nhân viên rảnh (toạ độ thế giới)
+let amenities = null; // dãy phòng tiện ích (họp, ăn, gym, phim)
 const W = 52;
 
 function buildRoom(D, studio) {
@@ -425,6 +427,10 @@ function buildRoom(D, studio) {
         sign.position.set(0, 3.95, zs - 3.3);
         room.add(sign);
     }
+
+    // Dãy phòng tiện ích phía trước: Phòng họp · Phòng ăn · Gym · Phòng chiếu phim
+    amenities = buildAmenities(room, D, W, { mat, glow, mesh, box, cyl, canvasTexture, floorShape, label });
+    gameSpots.push(...amenities.spots);
 
     // Trang trí theo ngày lễ / mùa
     season.decorate(room, D, W);
@@ -758,34 +764,39 @@ async function refresh() {
 const clock = new THREE.Clock();
 const tmpV = new THREE.Vector3();
 const SEAT = new THREE.Vector3(0, SIT_Y, 0.95);
-// Nhân viên (và Agent) rảnh: rời ghế, đi dạo và chơi game; có việc thì quay về bàn.
+// Nhân viên (và Agent) rảnh: rời ghế đi chơi game, ăn uống, tập gym, xem phim, họp; có việc thì quay về bàn.
+// Đi theo các điểm trung gian (via) để vào phòng qua cửa thay vì xuyên vách.
+const SIT_PLAYS = new Set(['chill', 'meet', 'eat', 'movie']);
+const PLAY_ARMS = { pingpong: 'pingpong', arcade: 'arcade', chill: 'chill', meet: 'review', eat: 'eat', movie: 'rest', run: 'walk', lift: 'lift', stretch: 'stretch' };
 function updateWander(entry, dt, t) {
     const { data, parts: p, group } = entry;
     if (data.is_manager || REDUCED_MOTION) return false;
-    const w = p.wander ??= { away: false, target: null, wait: 0, play: null, face: 0, taken: null };
+    const w = p.wander ??= { away: false, returning: false, path: [], wait: 0, play: null, face: 0, spot: null };
     const wantAway = data.status === 'idle' && gameSpots.length > 0;
-    const home = !w.away && !wantAway;
-    if (home) return false;
+    if (!w.away && !wantAway) return false;
     const a = p.avatar.position;
-    let goal;
+    const local = (pt, jitter = 0) => new THREE.Vector3(pt.x - group.position.x + (Math.random() - 0.5) * jitter, STAND_Y, pt.z - group.position.z + (Math.random() - 0.5) * jitter);
+    const exitPath = (sp) => (sp?.via ?? []).slice().reverse().map((v) => local(v));
+
     if (wantAway) {
-        if (!w.away) { w.away = true; w.wait = 0.3; w.target = null; }
-        if (!w.target && w.wait <= 0) {
+        if (!w.away) { w.away = true; w.returning = false; w.wait = 0.3; w.path = []; w.spot = null; w.play = null; }
+        if (w.returning) { w.returning = false; w.path = []; } // đang về bàn thì lại rảnh: đi chơi tiếp
+        if (!w.path.length && !w.play && w.wait <= 0) {
             const taken = new Set([...members.values()].map((e) => e.parts.wander?.spot).filter(Boolean));
             const free = gameSpots.filter((sp) => sp.play === 'stroll' || !taken.has(sp));
             const sp = free[Math.floor(Math.random() * free.length)];
+            w.path = [...exitPath(w.spot), ...(sp.via ?? []).map((v) => local(v)), local(sp, sp.exact ? 0 : 0.4)];
             w.spot = sp;
-            w.target = new THREE.Vector3(sp.x - group.position.x + (Math.random() - 0.5) * 0.4, STAND_Y, sp.z - group.position.z + (Math.random() - 0.5) * 0.4);
-            w.play = null;
         }
-        goal = w.target;
-    } else {
-        goal = SEAT; // quay về ghế
-        w.play = null;
+    } else if (!w.returning) {
+        w.returning = true; w.play = null;
+        w.path = [...exitPath(w.spot), SEAT.clone()];
         w.spot = null;
     }
     w.wait -= dt;
+
     let walking = false;
+    const goal = w.path[0];
     if (goal) {
         tmpV.set(goal.x - a.x, 0, goal.z - a.z);
         const dist = tmpV.length();
@@ -795,30 +806,41 @@ function updateWander(entry, dt, t) {
             tmpV.normalize();
             a.x += tmpV.x * step; a.z += tmpV.z * step;
             p.avatar.rotation.y = Math.atan2(tmpV.x, tmpV.z) + Math.PI;
-        } else if (wantAway) {
-            if (!w.play) { w.play = w.spot.play; w.wait = 5 + Math.random() * 7; w.face = w.spot.face; }
-            if (w.wait <= 0) w.target = null; // chán thì sang chỗ khác
         } else {
-            w.away = false; w.play = null; p.avatar.rotation.y = 0; a.copy(SEAT);
-            return false;
+            w.path.shift();
+            if (!w.path.length) {
+                if (w.returning) { // về tới ghế
+                    w.away = false; w.returning = false; p.avatar.rotation.y = 0; a.copy(SEAT);
+                    return false;
+                }
+                w.play = w.spot.play; w.face = w.spot.face;
+                w.wait = (SIT_PLAYS.has(w.play) ? 9 : 5) + Math.random() * 8;
+            }
         }
+    } else if (w.play && w.wait <= 0) {
+        w.play = null; // chán thì sang chỗ khác
     }
-    // dáng đi / dáng chơi
-    const standing = walking || (w.play && w.play !== 'chill') || (!wantAway && w.away);
-    setLegs(p, walking ? 'walk' : (w.play === 'chill' ? 'sit' : 'stand'), t * 9);
-    // độ cao hông: đứng / ngồi ghế lười / ngồi ghế làm việc
-    const baseY = w.play === 'chill' && !walking ? 0.8 : STAND_Y;
-    p.avatar.position.y = baseY + (walking ? Math.abs(Math.sin(t * 9)) * 0.04 : 0);
+
+    // dáng đứng / ngồi / chạy và độ cao hông
+    const still = !walking && w.play;
+    const sitting = still && SIT_PLAYS.has(w.play);
+    const running = still && w.play === 'run';
+    setLegs(p, walking || running ? 'walk' : sitting ? 'sit' : 'stand', t * (running ? 12 : 9));
+    let baseY = STAND_Y;
+    if (sitting) baseY = (w.play === 'chill' ? 0.8 : SIT_Y) + (w.spot?.y ?? 0);
+    if (running) baseY = STAND_Y + 0.22; // đứng trên băng chạy
+    p.avatar.position.y = baseY + (walking || running ? Math.abs(Math.sin(t * (running ? 12 : 9))) * 0.04 : 0);
+
     if (walking) {
         setArms(p, 'walk', t);
-    } else if (w.play === 'pingpong' || w.play === 'arcade') {
-        p.avatar.rotation.y = w.face;
-        setArms(p, w.play, t, p.phase);
-    } else if (w.play === 'chill') {
-        setArms(p, 'chill', t);
     } else if (w.play === 'stroll') {
         setArms(p, 'hang', t);
         p.head.rotation.y = Math.sin(t * 1.2 + p.phase) * 0.6;
+    } else if (w.play) {
+        p.avatar.rotation.y = w.face;
+        setArms(p, PLAY_ARMS[w.play] ?? 'hang', running ? t * 1.3 : t, p.phase);
+        if (w.play === 'movie') p.head.rotation.x = -0.05;
+        if (w.play === 'meet') p.head.rotation.y = Math.sin(t * 0.7 + p.phase) * 0.5;
     } else { setArms(p, 'hang', t); }
     // nhãn tên và vòng trạng thái đi theo nhân vật
     for (const o of [p.tag, p.bubble, p.floorRing, p.ring, p.bulb]) { o.position.x = a.x; o.position.z = a.z; }
@@ -906,6 +928,7 @@ function animate() {
     }
 
     season.update(dt, t, REDUCED_MOTION);
+    if (!REDUCED_MOTION) amenities?.update(dt, t);
 
     // màn mở đầu: camera lướt vào văn phòng
     if (intro < 1 && !userMovedCamera) {
@@ -931,11 +954,12 @@ function fitCamera() {
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
     const byWidth = (halfWidth / Math.tan(hFov / 2)) * 1.02;
-    const byDepth = (currentDepth / 2 / Math.tan(vFov / 2)) * 1.15;
-    const dist = Math.min(70, Math.max(22, byWidth, byDepth * 0.9));
-    const dir = new THREE.Vector3(0, 0.7, 0.71).normalize();
-    camTarget.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 0, 3));
-    controls?.target.set(0, 0.8, 1);
+    const total = currentDepth + AMENITY_DEPTH, zc = AMENITY_DEPTH / 2; // văn phòng + dãy phòng tiện ích phía trước
+    const byDepth = (total / 2 / Math.tan(vFov / 2)) * 1.15;
+    const dist = Math.min(88, Math.max(22, byWidth, byDepth * 0.9));
+    const dir = new THREE.Vector3(0, 0.74, 0.67).normalize();
+    camTarget.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 0, 3 + zc));
+    controls?.target.set(0, 0.8, 1 + zc);
     if (intro < 1) {
         introFrom.set(camTarget.x + 18, camTarget.y + 14, camTarget.z + 22);
         if (intro === 0) camera.position.copy(introFrom);

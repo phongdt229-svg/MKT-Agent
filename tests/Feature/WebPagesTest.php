@@ -77,6 +77,10 @@ class WebPagesTest extends TestCase
         $this->actingAs($this->users['manager'])->get(route('office'))->assertOk()->assertSee('office.js');
         // Giao diện theo ngày lễ / mùa: tự động + xem thử, tham số lạ bị bỏ qua
         $this->get(route('office'))->assertSee('data-theme=', false)->assertSee('Tự động theo ngày');
+        $this->get(route('office'))->assertSee('Phòng họp')->assertSee('Phòng ăn')->assertSee('Gym')->assertSee('Phòng chiếu phim');
+        foreach (['office.js', 'office-person.js', 'office-season.js', 'office-amenities.js'] as $js) {
+            $this->assertFileExists(public_path('js/'.$js));
+        }
         $this->get(route('office', ['theme' => 'tet']))->assertOk()->assertSee('Đang xem thử: Tết Nguyên Đán');
         $this->get(route('office', ['theme' => '<b>x</b>']))->assertOk()->assertDontSee('<b>x</b>', false)->assertDontSee('Đang xem thử');
         $members = collect($this->getJson(route('office.state'))->assertOk()->json('members'))->keyBy('key');

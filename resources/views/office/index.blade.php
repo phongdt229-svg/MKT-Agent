@@ -38,6 +38,11 @@
     .o-label.o-manager { font-size: 14px; padding-right: 12px; background: linear-gradient(90deg, rgba(124, 58, 237, .9), rgba(219, 39, 119, .85)); border-color: #f0abfc; max-width: 200px; }
     .o-label.o-manager .av { width: 24px; height: 24px; font-size: 14px; }
 
+    /* Nhãn tên phòng tiện ích (họp, ăn, gym, phim) */
+    .o-room { pointer-events: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font: 700 13px/1 "Segoe UI", system-ui, sans-serif; color: #fff;
+        padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--rc); box-shadow: 0 6px 16px -6px var(--rc), 0 0 0 2px rgba(255,255,255,.55) inset; }
+    .o-room .ic { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.9); display: grid; place-items: center; font-size: 13px; }
+
     /* Bong bóng lời thoại (việc đang làm) */
     .o-bubble { pointer-events: none; max-width: 210px; white-space: normal; font: 500 12px/1.3 "Segoe UI", system-ui, sans-serif; color: #1f2937;
         background: #fff; padding: 6px 10px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.25); position: relative; animation: o-pop .35s ease-out; }
@@ -96,6 +101,10 @@
             <span style="--z:#fecdd3">🎬 Trường quay · Sản xuất video</span>
             <span style="--z:#a5f3fc">🎮 Game Zone · Nhân sự rảnh ra chơi</span>
             <span style="--z:#ccfbf1">👥 Team Hub · Nhân sự</span>
+            <span style="--z:#dbeafe">🤝 Phòng họp</span>
+            <span style="--z:#fed7aa">🍜 Phòng ăn</span>
+            <span style="--z:#bbf7d0">🏋️ Gym</span>
+            <span style="--z:#fbcfe8">🍿 Phòng chiếu phim</span>
         </div>
     </div>
     <div class="actions"><a class="btn btn-secondary" href="#office-list">Xem dạng danh sách</a></div>
@@ -124,7 +133,7 @@
      data-state-url="{{ route('office.state') }}"
      data-labels='@json($labels)'
      data-theme='@json($theme)'>
-    <div id="office-canvas" role="img" aria-label="Mô phỏng 3D văn phòng marketing: Creative Lab của AI Agent bên trái, Strategy Hub của AI Manager ở giữa, trường quay video phía trước, Team Hub của nhân sự bên phải"></div>
+    <div id="office-canvas" role="img" aria-label="Mô phỏng 3D văn phòng marketing: Creative Lab của AI Agent bên trái, Strategy Hub của AI Manager ở giữa, trường quay video phía trước, Team Hub của nhân sự bên phải; dãy phòng họp, phòng ăn, gym và phòng chiếu phim ở phía trước"></div>
     <div id="office-labels"></div>
     <div class="o-msg" id="office-msg">Đang dựng studio…</div>
     <div class="o-hud" id="office-hud" aria-live="polite"></div>
@@ -148,5 +157,5 @@
     </table>
 </div>
 
-<script type="module" src="{{ asset('js/office.js') }}?v=7"></script>
+<script type="module" src="{{ asset('js/office.js') }}?v=9"></script>
 @endsection
