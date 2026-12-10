@@ -11,6 +11,8 @@ const LOOKS = {
         particles: { kind: 'petal', colors: [0xfde047, 0xfacc15, 0xf9a8d4, 0xfb7185], dir: 'down', count: 220 }, logo: '#facc15', tag: '#fde68a', fireworks: [0xfacc15, 0xef4444, 0xfde68a, 0xf97316] },
     new_year: { sky: ['#020617', '#1e1b4b', '#4c1d95', '#a78bfa'], fog: 0x1e1b4b, hemi: [0xe0e7ff, 0x1e1b4b], accents: [0xfacc15, 0xe2e8f0, 0xa855f7],
         particles: { kind: 'confetti', colors: [0xfacc15, 0xfde68a, 0xe2e8f0, 0xc084fc], dir: 'down', count: 240 }, logo: '#fde047', tag: '#e2e8f0', fireworks: [0xfacc15, 0xe2e8f0, 0xc084fc, 0x22d3ee, 0xf472b6] },
+    year_end_party: { sky: ['#0a0a0a', '#1c1917', '#422006', '#ca8a04'], fog: 0x1c1917, hemi: [0xfef3c7, 0x1c1917], accents: [0xeab308, 0xf8fafc, 0x7c3aed],
+        particles: { kind: 'confetti', colors: [0xeab308, 0xfde68a, 0xf8fafc, 0xa78bfa, 0xd4d4d8], dir: 'down', count: 260 }, logo: '#fbbf24', tag: '#fef3c7', fireworks: [0xeab308, 0xfde68a, 0xf8fafc, 0xa78bfa] },
     christmas: { sky: ['#020617', '#0f172a', '#1e3a8a', '#60a5fa'], fog: 0x1e3a8a, hemi: [0xe0f2fe, 0x14532d], accents: [0xef4444, 0x22c55e, 0xfacc15],
         particles: { kind: 'snow', colors: [0xffffff, 0xe0f2fe, 0xf8fafc], dir: 'down', count: 320 }, logo: '#ef4444', tag: '#bbf7d0' },
     mid_autumn: { sky: ['#0c0a2e', '#1e1b4b', '#7c2d12', '#f59e0b'], fog: 0x3b1d0e, hemi: [0xffedd5, 0x312e81], accents: [0xf97316, 0xfacc15, 0xef4444],
@@ -404,6 +406,28 @@ export function createSeason(theme, h) {
         str(x, y + 0.7, 6.6, z);
         anim.push((dt, t) => { b.rotation.y = t * 0.8; });
     }
+    function champagneTower(x, z) { // tháp ly sâm-panh trên bàn tiệc
+        add(box(1.6, 0.9, 0.9, mat(0x111827, { roughness: 0.5 })), x, 0.45, z);
+        add(box(1.7, 0.04, 1.0, mat(0xeab308, { metalness: 0.8, roughness: 0.3 })), x, 0.92, z);
+        const glass = new THREE.MeshStandardMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2 });
+        const wine = glow(0xfacc15, 0.6);
+        [[3, 0.22], [2, 0.22], [1, 0.22]].forEach(([n, s], lvl) => {
+            for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+                const gx = x + (i - (n - 1) / 2) * s, gz = z + (j - (n - 1) / 2) * s, gy = 0.94 + lvl * 0.26;
+                add(cyl(0.012, 0.012, 0.12, glass), gx, gy + 0.06, gz);
+                add(mesh(new THREE.ConeGeometry(0.09, 0.14, 12, 1, true), glass, 0, 0, 0, false), gx, gy + 0.19, gz).rotation.x = Math.PI;
+                add(mesh(new THREE.SphereGeometry(0.06, 8, 6), wine, 0, 0, 0, false), gx, gy + 0.2, gz);
+            }
+        });
+    }
+    function stage(x, z) { // sân khấu nhỏ + micro cho MC / bốc thăm trúng thưởng
+        add(box(4.2, 0.3, 2, mat(0x1c1917, { roughness: 0.6 })), x, 0.15, z);
+        add(box(4.3, 0.06, 2.1, mat(0xeab308, { metalness: 0.7, roughness: 0.3 })), x, 0.31, z);
+        add(cyl(0.02, 0.02, 1.4, mat(0x9ca3af, { metalness: 0.8 })), x, 1.0, z);
+        add(mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x111827), 0, 0, 0, false), x, 1.74, z);
+        const spots = [-1.6, 1.6].map((dx) => add(mesh(new THREE.ConeGeometry(0.9, 4, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, false), x + dx, 2.3, z));
+        anim.push((dt, t) => spots.forEach((s, i) => { s.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.35; }));
+    }
     function sideSign(text, color, x, y, w = 6, hh = 1) {
         const s = neonSign(text, color, w, hh, 'bold 96px "Segoe UI", system-ui, sans-serif');
         return add(s, x, y, backZ() + 0.06);
@@ -432,6 +456,21 @@ export function createSeason(theme, h) {
             balloonBunch(gold, -10.5, D / 2 - 1.4); balloonBunch(gold, 10.5, D / 2 - 1.4);
             stringLights(5.95, [0xfacc15, 0xe2e8f0, 0xc084fc]);
             bunting(-W / 2 + 1, W / 2 - 1, -D / 2 + 0.7, 6.3, [0xfacc15, 0xe5e7eb, 0x111827]);
+        },
+        year_end_party() {
+            sideSign('YEAR END PARTY', '#fbbf24', -8.2, 2.9, 5, 1);
+            sideSign('TẤT NIÊN ' + String(theme.year ?? new Date().getFullYear() - 1), '#f8fafc', 8.2, 2.9, 5, 1);
+            sideSign('🎁 LUCKY DRAW', '#c4b5fd', 8.2, 1.7, 4, 0.8);
+            discoBall(0, 5.6, -D / 2 + 3.5);
+            stage(-8.5, -D / 2 + 2.4);
+            champagneTower(8.5, -D / 2 + 2.4);
+            const party = [0xeab308, 0x111827, 0xf8fafc, 0xeab308, 0x7c3aed];
+            balloonBunch(party, -10.5, D / 2 - 1.4); balloonBunch(party, 10.5, D / 2 - 1.4);
+            gift(-8.6, D / 2 - 1.2, 0.55, 0x111827, 0xeab308); gift(-9.4, D / 2 - 0.9, 0.4, 0x7c3aed, 0xfde68a);
+            gift(8.6, D / 2 - 1.2, 0.55, 0xeab308, 0x111827); gift(9.4, D / 2 - 0.9, 0.4, 0xf8fafc, 0xeab308);
+            for (let z = -D / 2 + 4; z < D / 2 - 3; z += 4.5) { lantern(0xeab308, -7.5, 5.4, z, 0.6); lantern(0x7c3aed, 7.5, 5.4, z, 0.6); }
+            stringLights(5.95, [0xfbbf24, 0xf8fafc, 0xa78bfa]);
+            bunting(-W / 2 + 1, W / 2 - 1, -D / 2 + 0.7, 6.3, [0xeab308, 0x111827, 0xf8fafc]);
         },
         christmas() {
             xmasTree(-9.2, -D / 2 + 2.6, 1.3);

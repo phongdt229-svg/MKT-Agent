@@ -157,5 +157,5 @@
     </table>
 </div>
 
-<script type="module" src="{{ asset('js/office.js') }}?v=9"></script>
+<script type="module" src="{{ asset('js/office.js') }}?v=10"></script>
 @endsection

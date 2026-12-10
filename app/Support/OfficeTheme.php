@@ -15,6 +15,7 @@ final class OfficeTheme
     public const EVENTS = [
         'tet' => ['Tết Nguyên Đán', '🧧'],
         'new_year' => ['Tết Dương lịch', '🎆'],
+        'year_end_party' => ['Year End Party – Tất niên', '🥂'],
         'christmas' => ['Giáng sinh', '🎄'],
         'mid_autumn' => ['Tết Trung Thu', '🏮'],
         'hung_kings' => ['Giỗ Tổ Hùng Vương', '🇻🇳'],
@@ -81,6 +82,10 @@ final class OfficeTheme
         $year = (int) $day->year;
         if ($key === 'new_year' && $day->month === 12) {
             $year++;
+        }
+        if ($key === 'year_end_party') {
+            // Tiệc tất niên (tháng 1–2) tổng kết năm vừa qua; xem thử trong năm thì lấy năm hiện tại
+            $year = (int) ($active['on'] ?? $day)->year - (($active['on'] ?? $day)->month <= 6 ? 1 : 0);
         }
         if ($key === 'tet') {
             $year = $active['on'] !== null ? (int) $active['on']->year : ($day->month >= 6 ? $year + 1 : $year);
@@ -154,6 +159,7 @@ final class OfficeTheme
         return match ($key) {
             'tet' => 'CHÚC MỪNG NĂM MỚI',
             'new_year' => "HAPPY NEW YEAR {$year}",
+            'year_end_party' => "YEAR END PARTY {$year}",
             'christmas' => 'MERRY CHRISTMAS',
             'mid_autumn' => 'TRUNG THU ĐOÀN VIÊN',
             'hung_kings' => 'GIỖ TỔ HÙNG VƯƠNG 10/3',
@@ -189,6 +195,14 @@ final class OfficeTheme
         foreach ([$day->year - 1, $day->year, $day->year + 1] as $y) {
             $add('tet', LunarCalendar::toSolar(1, 1, $y), 9, 9);              // từ ông Công ông Táo tới mùng 10
             $add('new_year', $date($y, 1, 1), 3, 2);                           // 29/12 – 3/1
+            // Tiệc tất niên: từ 4/1 tới trước đợt trang trí Tết Nguyên Đán (Tết − 10 ngày);
+            // ngày gợi ý trên lịch = thứ Sáu cuối cùng trong khoảng đó (các công ty hay tổ chức tối thứ Sáu)
+            $yepStart = $date($y, 1, 4);
+            $yepEnd = LunarCalendar::toSolar(1, 1, $y)->subDays(10);
+            if ($yepEnd->greaterThanOrEqualTo($yepStart)) {
+                $friday = $yepEnd->isFriday() ? $yepEnd : $yepEnd->previous(CarbonInterface::FRIDAY);
+                $w['year_end_party'][] = ['start' => $yepStart, 'end' => $yepEnd, 'on' => $friday->greaterThanOrEqualTo($yepStart) ? $friday : $yepEnd, 'label' => null];
+            }
             $add('christmas', $date($y, 12, 25), 24, 1);                       // cả tháng 12 tới 26/12
             $add('mid_autumn', LunarCalendar::toSolar(15, 8, $y), 10, 1);
             $add('hung_kings', LunarCalendar::toSolar(10, 3, $y), 2, 0);

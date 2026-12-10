@@ -46,6 +46,10 @@ class OfficeThemeTest extends TestCase
             ['2027-02-14', 'tet'],          // Valentine trùng Tết → ưu tiên Tết
             ['2026-12-31', 'new_year'],
             ['2027-01-02', 'new_year'],
+            ['2027-01-04', 'year_end_party'],   // tất niên: sau Tết Dương lịch
+            ['2027-01-27', 'year_end_party'],   // ngày cuối trước đợt trang trí Tết (Tết 6/2/2027 − 10)
+            ['2027-01-28', 'tet'],
+            ['2026-02-07', 'year_end_party'],
             ['2026-12-10', 'christmas'],
             ['2026-12-12', 'christmas'],    // 12.12 trùng Noel → ưu tiên Noel
             ['2026-09-20', 'mid_autumn'],
@@ -90,9 +94,10 @@ class OfficeThemeTest extends TestCase
     public function test_next_event_and_preview(): void
     {
         $t = OfficeTheme::resolve(CarbonImmutable::parse('2026-12-30'));
-        $this->assertSame('tet', $t['next']['key']);
-        $this->assertSame('06/02/2027', $t['next']['date']);
-        $this->assertSame(38, $t['next']['days']);
+        $this->assertSame('year_end_party', $t['next']['key']);   // tất niên 22/01 đến trước Tết
+        $this->assertSame('22/01/2027', $t['next']['date']);
+        $this->assertSame(23, $t['next']['days']);
+        $this->assertSame('tet', OfficeTheme::resolve(CarbonImmutable::parse('2027-01-20'))['next']['key']);
 
         $p = OfficeTheme::resolve(CarbonImmutable::parse('2026-06-15'), 'mid_autumn');
         $this->assertSame('mid_autumn', $p['key']);
@@ -101,5 +106,18 @@ class OfficeThemeTest extends TestCase
         $bad = OfficeTheme::resolve(CarbonImmutable::parse('2026-06-15'), '<script>');
         $this->assertSame('summer', $bad['key']);
         $this->assertFalse($bad['preview']);
+    }
+
+    public function test_year_end_party_greeting_and_calendar(): void
+    {
+        $t = OfficeTheme::resolve(CarbonImmutable::parse('2027-01-15'));
+        $this->assertSame('YEAR END PARTY 2026', $t['greeting']);   // tổng kết năm vừa qua
+        $this->assertSame(2026, $t['year']);
+        $this->assertArrayHasKey('year_end_party', OfficeTheme::options());
+
+        $events = collect(OfficeTheme::eventsBetween(CarbonImmutable::parse('2027-01-01'), CarbonImmutable::parse('2027-01-31')));
+        $yep = $events->firstWhere('key', 'year_end_party');
+        $this->assertNotNull($yep);
+        $this->assertSame('2027-01-22', $yep['date']);               // thứ Sáu cuối cùng trước Tết − 10 ngày
     }
 }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=3';
-import { seasonLook, createSeason, particleTexture } from './office-season.js?v=3';
+import { seasonLook, createSeason, particleTexture } from './office-season.js?v=4';
 import { buildAmenities, AMENITY_DEPTH } from './office-amenities.js?v=2';
 
 const root = document.getElementById('office');
