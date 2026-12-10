@@ -88,4 +88,18 @@ class ScriptNormalizer
     {
         return is_scalar($v) ? mb_substr(trim((string) $v), 0, $max) : '';
     }
+
+    /**
+     * Video ngắn (≤ 15 giây) chỉ có 1 cảnh: giữ cảnh đầu và đặt đúng thời lượng đã chọn,
+     * kể cả khi AI viết dư cảnh (tránh làm phim dài hơn / tốn hơn người dùng đã chọn).
+     */
+    public static function fitShortClip(array $script, int $duration): array
+    {
+        if ($duration > 15 || empty($script['scenes'])) {
+            return $script;
+        }
+        $script['scenes'] = [array_merge($script['scenes'][0], ['duration_seconds' => max(2, $duration)])];
+
+        return $script;
+    }
 }

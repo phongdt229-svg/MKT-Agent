@@ -42,6 +42,10 @@ TXT;
             'Ngày hiện tại: '.now()->toDateString(),
             "Thông số video: khung hình {$project->aspect_ratio} (ngang), tổng thời lượng khoảng {$project->duration_seconds} giây, đăng trên fanpage Facebook.",
         ];
+        if ($project->duration_seconds <= 15) {
+            // Clip ngắn: đúng 1 cảnh (dịch vụ làm phim tạo tối đa 15 giây mỗi lần gọi)
+            $parts[] = "Video ngắn: chỉ viết ĐÚNG 1 cảnh, duration_seconds = {$project->duration_seconds}; hook, thông điệp và lời kêu gọi gói gọn trong cảnh đó.";
+        }
         if ($brand = \App\Support\BrandKit::context($project->organization_id)) {
             $parts[] = $brand;
         }

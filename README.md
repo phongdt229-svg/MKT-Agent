@@ -151,6 +151,25 @@ Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. 
 7. Video vẫn phải được duyệt rồi mới đăng lên fanpage.
 8. Khi đăng lên fanpage thật, app **upload trực tiếp file** lên `graph-video.facebook.com`, nên đăng được ngay cả khi app chạy ở localhost. File tối đa 1 GB. Video nằm ở URL công khai bên ngoài thì vẫn gửi bằng `file_url`.
 
+## Làm phim AI bằng Magic Hour (credit miễn phí, đăng ký được từ Việt Nam)
+
+1. Đăng ký bằng email tại [magichour.ai/developer](https://magichour.ai/developer) (không cần thẻ), tạo API key.
+2. Dán vào `.env`: `MAGICHOUR_API_KEY=...`, đổi `VIDEO_PROVIDER=magichour`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
+3. Gói Free chỉ dùng `ltx-2.5`, `minimax-h3` hoặc `wan-2.2` ở **480p**. Giá 24 credit/giây, nên video **10 giây = 240 credit**. Số credit được tặng xem trong tài khoản Magic Hour.
+4. `MAGICHOUR_VIDEO_MAX_CREDITS` (mặc định 600) chặn video tốn quá nhiều credit. Nếu hết credit, app báo rõ còn bao nhiêu credit và cần bao nhiêu. Yêu cầu bị từ chối thì không bị trừ credit.
+5. Mỗi cảnh gửi kèm `Idempotency-Key`, nên gửi lại sau lỗi mạng không bị trừ credit hai lần. Cảnh lỗi được Magic Hour hoàn credit.
+6. ltx-2.5 có âm thanh; app nhờ mô hình đọc lời thoại tiếng Việt, nhưng chất lượng giọng không bằng Gemini.
+
+## Làm phim AI miễn phí bằng Zhipu CogVideoX-Flash (để thử)
+
+Mô hình `cogvideox-flash` của Zhipu AI cho tạo video miễn phí qua API. Chất lượng thấp hơn Gemini, mỗi cảnh chỉ khoảng 5–6 giây và **không có giọng đọc**.
+
+1. Đăng ký tại [open.bigmodel.cn](https://open.bigmodel.cn) (bản quốc tế: [z.ai](https://z.ai), khi đó đặt `ZHIPU_BASE_URL=https://api.z.ai/api/paas/v4`), tạo API key.
+2. Dán vào `.env`: `ZHIPU_API_KEY=...`, đổi `VIDEO_PROVIDER=zhipu`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
+3. Để thử nhanh, tạo video **10 giây** (kịch bản chỉ 1 cảnh). Video dài hơn được làm theo từng cảnh rồi ghép bằng ffmpeg giống Gemini.
+4. Nếu gói miễn phí báo quá tải (429), app tự chờ rồi gửi lại. Cảnh bị bộ lọc nội dung chặn thì sửa `video_prompt` của cảnh và bấm **Làm lại phim**.
+5. Video miễn phí thường chỉ được dùng thử, không dùng cho mục đích thương mại. Đọc điều khoản của Zhipu trước khi đăng lên fanpage thật.
+
 ## Thông báo, lịch nội dung, hẹn giờ đăng, ngân sách AI
 
 - **Thông báo (🔔 trên thanh trên cùng)**: báo khi có việc cần duyệt, khi được duyệt / bị từ chối / yêu cầu sửa, khi phim làm xong hoặc lỗi, khi video đã đăng hoặc đăng lỗi, khi được giao nhiệm vụ, khi Agent nộp kết quả, khi nhiệm vụ quá hạn (8:00 mỗi sáng, `NOTIFY_OVERDUE_AT`) và khi ngân sách AI chạm ngưỡng. Muốn gửi kèm email: đặt `NOTIFY_MAIL=true` và cấu hình `MAIL_*` trong `.env`.

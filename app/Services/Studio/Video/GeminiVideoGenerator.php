@@ -140,7 +140,7 @@ class GeminiVideoGenerator implements VideoGenerator
 
     private function finish(VideoProject $project, array $state): VideoResult
     {
-        [$state['merged_url'], $state['merge_note']] = $this->merge($project, $state);
+        [$state['merged_url'], $state['merge_note']] = self::mergeClips($project, $state);
         $state['completed'] = true;
         $project->update(['video_clips' => $state, 'video_cost_usd' => $state['cost_usd']]);
 
@@ -223,8 +223,8 @@ class GeminiVideoGenerator implements VideoGenerator
         };
     }
 
-    /** Ghép các đoạn thành 1 file bằng ffmpeg. Trả [url|null, ghi chú]. */
-    private function merge(VideoProject $project, array $state): array
+    /** Ghép các đoạn thành 1 file bằng ffmpeg (dùng chung cho các dịch vụ làm phim theo cảnh). Trả [url|null, ghi chú]. */
+    public static function mergeClips(VideoProject $project, array $state): array
     {
         $disk = Storage::disk('public');
         $dir = sprintf('studio/%d/v%d', $project->id, $state['version']);

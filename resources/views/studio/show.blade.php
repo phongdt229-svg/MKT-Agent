@@ -59,7 +59,7 @@
     <div class="alert alert-info" role="status">🎥 Đạo diễn phim AI đang dựng {{ count($scenes) }} cảnh ({{ $fmt($total) }})… Trang tự làm mới.
         @php $clipState = $video->video_clips; $doneClips = collect($clipState['clips'] ?? [])->where('status', 'done')->count(); @endphp
         <div class="small muted">Dịch vụ: {{ $video->video_provider }} · đã kiểm tra {{ $video->render_attempts }} lần
-            @if($clipState && $video->video_provider === 'gemini') · đã xong <strong>{{ $doneClips }}/{{ count($clipState['clips'] ?? []) }}</strong> cảnh · chi phí ≈ ${{ number_format($clipState['cost_usd'] ?? 0, 2) }} / ước tính ${{ number_format($clipState['estimate_usd'] ?? 0, 2) }}@endif
+            @if($clipState && in_array($video->video_provider, ['gemini', 'zhipu', 'magichour'], true)) · đã xong <strong>{{ $doneClips }}/{{ count($clipState['clips'] ?? []) }}</strong> cảnh · chi phí ≈ ${{ number_format($clipState['cost_usd'] ?? 0, 2) }} / ước tính ${{ number_format($clipState['estimate_usd'] ?? 0, 2) }}@endif
         </div></div>
 @elseif($video->status === 'publishing')
     <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
@@ -91,7 +91,7 @@
             @php $clips = collect($video->video_clips['clips'] ?? [])->where('status', 'done')->values(); @endphp
             @if($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
-                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">Gemini · {{ $video->video_clips['resolution'] ?? '' }} · chi phí ước tính ${{ number_format((float) $video->video_cost_usd, 2) }}</p>@endif
+                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'zhipu' => 'Zhipu CogVideoX', 'magichour' => 'Magic Hour'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
             @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())
                 <div class="player" style="{{ $playerStyle }}"><video id="clipPlayer" src="{{ $clips[0]['url'] }}" controls playsinline preload="metadata" data-clips='@json($clips->pluck('url'))'></video></div>
                 <p class="small muted" style="margin-top:8px">Phát lần lượt {{ $clips->count() }} cảnh (<span id="clipNo">1</span>/{{ $clips->count() }}) ·

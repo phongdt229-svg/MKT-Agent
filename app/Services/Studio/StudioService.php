@@ -135,7 +135,7 @@ class StudioService
                 task: 'video_script',
             );
             $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
-            $script = ScriptNormalizer::fromText($response->text);
+            $script = ScriptNormalizer::fitShortClip(ScriptNormalizer::fromText($response->text), (int) $project->duration_seconds);
         } catch (\Throwable $e) {
             if (! $e instanceof ProviderException) {
                 report($e);
@@ -285,7 +285,9 @@ class StudioService
 
         if ($result->status === 'processing') {
             $project->increment('render_attempts');
-            if ($project->render_attempts >= config('studio.video.max_polls', 120)) {
+            // Giới hạn lượt chờ tính theo số cảnh (dịch vụ làm theo cảnh cần nhiều lượt hơn video 1 cảnh)
+            $maxPolls = config('studio.video.max_polls', 120) * max(1, count($project->script['scenes'] ?? []));
+            if ($project->render_attempts >= $maxPolls) {
                 $this->failRender($project, 'Quá thời gian chờ dịch vụ làm phim.');
 
                 return false;

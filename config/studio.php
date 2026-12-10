@@ -15,7 +15,8 @@ return [
 
     'aspect_ratios' => ['16:9' => 'Ngang 16:9'],
     'default_duration' => 120,
-    'durations' => [30, 60, 90, 120],
+    // 10 giây = 1 cảnh duy nhất: rẻ nhất để thử dịch vụ làm phim thật (Gemini 360p ≈ $0.23)
+    'durations' => [10, 30, 60, 90, 120],
     'max_scenes' => 30,
 
     'video' => [
@@ -25,6 +26,30 @@ return [
         'drivers' => [
             'mock' => App\Services\Studio\Video\MockVideoGenerator::class,
             'gemini' => App\Services\Studio\Video\GeminiVideoGenerator::class,
+            'zhipu' => App\Services\Studio\Video\ZhipuVideoGenerator::class,
+            'magichour' => App\Services\Studio\Video\MagicHourVideoGenerator::class,
+        ],
+        // Magic Hour (magichour.ai): đăng ký bằng email, tặng credit miễn phí. Gói Free: ltx-2.5 | minimax-h3 | wan-2.2 ở 480p.
+        // ltx-2.5 480p = 24 credit/giây (video 10 giây = 240 credit), có âm thanh.
+        'magichour' => [
+            'api_key' => env('MAGICHOUR_API_KEY'),
+            'base_url' => env('MAGICHOUR_BASE_URL', 'https://api.magichour.ai'),
+            'model' => env('MAGICHOUR_VIDEO_MODEL', 'ltx-2.5'),
+            'resolution' => env('MAGICHOUR_VIDEO_RESOLUTION', '480p'),
+            'audio' => (bool) env('MAGICHOUR_VIDEO_AUDIO', true),
+            'timeout' => (int) env('MAGICHOUR_VIDEO_TIMEOUT', 60),
+            'max_credits_per_video' => (int) env('MAGICHOUR_VIDEO_MAX_CREDITS', 600), // chặn video tốn quá nhiều credit
+            'credits_per_second' => ['480p' => 24, '720p' => 48, '1080p' => 72],     // ltx-2.5 / minimax-h3 / wan-2.2
+            'usd_per_credit' => (float) env('MAGICHOUR_USD_PER_CREDIT', 0),          // 0 = đang dùng credit miễn phí
+        ],
+        // Zhipu AI (CogVideoX-Flash): MIỄN PHÍ, mỗi cảnh ~5–6 giây, không có giọng đọc. Lấy key tại bigmodel.cn (hoặc z.ai).
+        'zhipu' => [
+            'api_key' => env('ZHIPU_API_KEY'),
+            'base_url' => env('ZHIPU_BASE_URL', 'https://open.bigmodel.cn/api/paas/v4'),
+            'model' => env('ZHIPU_VIDEO_MODEL', 'cogvideox-flash'),
+            'size' => env('ZHIPU_VIDEO_SIZE'),                        // để trống = mặc định của mô hình; vd. 1920x1080
+            'timeout' => (int) env('ZHIPU_VIDEO_TIMEOUT', 60),         // giây cho mỗi lần gọi API
+            'max_scenes' => (int) env('ZHIPU_VIDEO_MAX_SCENES', 30),
         ],
 
         // Gemini (gemini-omni-1.2-flash): mỗi lần tạo 1 cảnh 3–15 giây, có âm thanh. Chỉ có ở gói trả phí.
