@@ -140,7 +140,7 @@ class StudioService
                 task: 'video_script',
             );
             $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
-            $script = ScriptNormalizer::fitShortClip(ScriptNormalizer::fromText($response->text), (int) $project->duration_seconds);
+            $script = ScriptNormalizer::fitDuration(ScriptNormalizer::fromText($response->text), (int) $project->duration_seconds);
         } catch (\Throwable $e) {
             if (! $e instanceof ProviderException) {
                 report($e);

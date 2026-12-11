@@ -90,15 +90,36 @@ class ScriptNormalizer
     }
 
     /**
-     * Video ngắn (≤ 15 giây) chỉ có 1 cảnh: giữ cảnh đầu và đặt đúng thời lượng đã chọn,
-     * kể cả khi AI viết dư cảnh (tránh làm phim dài hơn / tốn hơn người dùng đã chọn).
+     * Ép kịch bản AI về đúng thời lượng người dùng đã chọn (tránh làm phim dài hơn / tốn hơn dự kiến):
+     *  - ≤ 15 giây: 1 cảnh;
+     *  - dài hơn mà AI viết dư (quá 10%): giữ các cảnh đầu + cảnh cuối (thường là kêu gọi hành động),
+     *    rồi chia lại thời lượng cho đủ tổng đã chọn, mỗi cảnh 2–15 giây.
+     * Kịch bản viết thiếu hoặc vừa đủ thì giữ nguyên.
      */
-    public static function fitShortClip(array $script, int $duration): array
+    public static function fitDuration(array $script, int $duration): array
     {
-        if ($duration > 15 || empty($script['scenes'])) {
+        $scenes = array_values($script['scenes'] ?? []);
+        if ($scenes === [] || $duration <= 0) {
             return $script;
         }
-        $script['scenes'] = [array_merge($script['scenes'][0], ['duration_seconds' => max(2, $duration)])];
+        if ($duration <= 15) {
+            $script['scenes'] = [array_merge($scenes[0], ['duration_seconds' => max(2, $duration)])];
+
+            return $script;
+        }
+        if (self::totalDuration($script) <= $duration * 1.1) {
+            return $script;
+        }
+
+        $count = min(count($scenes), max(2, (int) ceil($duration / 12)));
+        $keep = $count >= count($scenes) ? $scenes : array_merge(array_slice($scenes, 0, $count - 1), [end($scenes)]);
+        $base = intdiv($duration, $count);
+        $extra = $duration % $count;
+        foreach ($keep as $i => &$scene) {
+            $scene['duration_seconds'] = max(2, min(15, $base + ($i < $extra ? 1 : 0)));
+        }
+        unset($scene);
+        $script['scenes'] = $keep;
 
         return $script;
     }
