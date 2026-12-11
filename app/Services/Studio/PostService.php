@@ -297,6 +297,8 @@ class PostService
 
         $post->update(['status' => 'published', 'post_id' => $result->postId, 'post_url' => $result->url, 'published_at' => now(), 'last_error' => null]);
         AuditLogger::log('post.published', $post, ['post_id' => $result->postId, 'fanpage' => $account->name, 'mode' => $account->mode]);
+        // Mốc số liệu ban đầu; sau đó lệnh metrics:sync cập nhật mỗi giờ. Lỗi lấy số liệu không ảnh hưởng việc đăng.
+        rescue(fn () => app(\App\Services\Marketing\PostMetricsService::class)->sync($post->fresh()), report: false);
         Notifier::post($post, 'post_published', 'Đã đăng bài: '.$post->title, 'Bài đã lên fanpage "'.$account->name.'"'.($account->isLive() ? '.' : ' (giả lập).'), '📣');
     }
 

@@ -38,6 +38,7 @@ class SocialPost extends Model
         'organization_id', 'campaign_id', 'social_account_id', 'created_by', 'title', 'type', 'brief',
         'message', 'hashtags', 'media_ids', 'variants', 'ai_status', 'status', 'version',
         'scheduled_at', 'published_at', 'post_id', 'post_url', 'last_error',
+        'metrics', 'metrics_synced_at', 'metrics_error',
     ];
 
     protected $attributes = ['type' => 'text', 'status' => 'draft', 'version' => 1];
@@ -47,6 +48,7 @@ class SocialPost extends Model
         return [
             'hashtags' => 'array', 'media_ids' => 'array', 'variants' => 'array',
             'scheduled_at' => 'datetime', 'published_at' => 'datetime', 'version' => 'integer',
+            'metrics' => 'array', 'metrics_synced_at' => 'datetime',
         ];
     }
 

@@ -58,6 +58,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     // Hiệu quả nội dung + KPI chiến dịch
     Route::get('reports/performance', [PerformanceController::class, 'index'])->name('reports.performance');
     Route::post('studio/{video}/metrics', [PerformanceController::class, 'refresh'])->name('studio.metrics')->middleware('throttle:20,1');
+    Route::post('posts/{post}/metrics', [PerformanceController::class, 'refreshPost'])->name('posts.metrics')->middleware('throttle:20,1');
     Route::post('campaigns/{campaign}/kpis', [PerformanceController::class, 'storeKpi'])->name('campaigns.kpis.store');
     Route::put('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'updateKpi'])->name('campaigns.kpis.update');
     Route::delete('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'destroyKpi'])->name('campaigns.kpis.destroy');

@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Models\AiRun;
 use App\Models\Campaign;
 use App\Models\CampaignKpi;
+use App\Models\SocialPost;
 use App\Models\User;
 use App\Models\VideoProject;
 use App\Models\VideoUsage;
@@ -19,8 +20,11 @@ class CampaignPerformance
     /** @return array<string, mixed> */
     public static function build(Campaign $campaign): array
     {
-        $videos = VideoProject::withoutGlobalScopes()->where('campaign_id', $campaign->id)
-            ->where('status', 'published')->orderByDesc('published_at')->get();
+        // Mọi bài đã đăng của chiến dịch: video + bài chữ / ảnh / album
+        $published = fn (string $model) => $model::withoutGlobalScopes()->where('campaign_id', $campaign->id)
+            ->where('status', 'published')->get();
+        $videos = $published(VideoProject::class)->concat($published(SocialPost::class))
+            ->sortByDesc('published_at')->values();
 
         $sum = fn (string $k) => (int) $videos->sum(fn ($v) => (int) ($v->metrics[$k] ?? 0));
         $totals = [

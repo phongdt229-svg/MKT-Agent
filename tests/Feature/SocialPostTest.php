@@ -236,6 +236,78 @@ class SocialPostTest extends TestCase
         $this->assertNull(SocialPost::withoutGlobalScopes()->find($post->id));
     }
 
+    public function test_metrics_recorded_synced_and_counted_in_campaign_kpi(): void
+    {
+        $campaign = $this->campaign();
+        \App\Models\CampaignKpi::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'campaign_id' => $campaign->id, 'metric' => 'views', 'target' => 100,
+        ]);
+        $post = $this->createPost(['message' => 'Có số liệu', 'campaign_id' => $campaign->id]);
+        $this->actingAs($this->users['marketer'])->post("/posts/{$post->id}/submit");
+        $this->actingAs($this->users['manager'])->post("/posts/{$post->id}/decision", ['action' => 'approve']);
+        $post->refresh();
+
+        // mốc ban đầu ngay khi đăng
+        $this->assertSame('published', $post->status);
+        $this->assertSame('mock', $post->metrics['source']);
+        $this->assertSame(0, $post->metrics['views']);
+        $this->assertNull($post->metrics['avg_watch_seconds']); // bài ảnh/chữ không có thời gian xem
+        $this->assertSame(1, \App\Models\PostMetric::withoutGlobalScopes()->where('social_post_id', $post->id)->count());
+
+        $this->travel(2)->days();
+        $this->artisan('metrics:sync')->assertSuccessful();
+        $post->refresh();
+        $this->assertGreaterThan(100, $post->metrics['views']);
+        $this->assertSame(2, \App\Models\PostMetric::withoutGlobalScopes()->where('social_post_id', $post->id)->count());
+
+        $perf = \App\Services\Marketing\CampaignPerformance::build($campaign->fresh());
+        $this->assertSame(1, $perf['totals']['posts']);
+        $this->assertSame($post->metrics['views'], $perf['totals']['views']);
+        $this->assertSame('achieved', $perf['kpis'][0]['status']);
+
+        $this->actingAs($this->users['manager'])->get("/posts/{$post->id}")->assertOk()->assertSee('Hiệu quả bài đăng')->assertSee('Lượt hiển thị');
+        $this->actingAs($this->users['manager'])->get('/reports/performance?kind=post')->assertOk()->assertSee('Bài thử nghiệm Q7-XYZ');
+        $this->actingAs($this->users['manager'])->get('/reports/performance?kind=video')->assertOk()->assertDontSee('Bài thử nghiệm Q7-XYZ');
+
+        $this->travel(1)->hours();
+        $this->actingAs($this->users['manager'])->post("/posts/{$post->id}/metrics")->assertRedirect()->assertSessionHas('success');
+        $this->assertSame(3, \App\Models\PostMetric::withoutGlobalScopes()->where('social_post_id', $post->id)->count());
+    }
+
+    public function test_facebook_post_metrics_parsed_and_missing_insights_is_partial(): void
+    {
+        $live = SocialAccount::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'name' => 'Fanpage thật', 'page_id' => '12345', 'mode' => 'live',
+            'access_token' => 'EAAB-secret-token-9999', 'enabled' => true,
+        ]);
+        $post = SocialPost::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'created_by' => $this->users['marketer']->id, 'title' => 'FB', 'type' => 'text',
+            'message' => 'x', 'social_account_id' => $live->id, 'status' => 'published', 'post_id' => '12345_777', 'published_at' => now(),
+        ]);
+        Http::fake([
+            'graph.facebook.com/*/12345_777/insights*' => Http::sequence()
+                ->push(['data' => [
+                    ['name' => 'post_impressions', 'values' => [['value' => 900]]],
+                    ['name' => 'post_impressions_unique', 'values' => [['value' => 600]]],
+                    ['name' => 'post_clicks', 'values' => [['value' => 42]]],
+                ]])
+                ->push(['error' => ['message' => 'Requires read_insights', 'code' => 10]], 403),
+            'graph.facebook.com/*/12345_777?*' => Http::sequence()
+                ->push(['reactions' => ['summary' => ['total_count' => 31]], 'comments' => ['summary' => ['total_count' => 5]], 'shares' => ['count' => 3]])
+                ->push(['reactions' => ['summary' => ['total_count' => 40]], 'comments' => ['summary' => ['total_count' => 0]]]),
+        ]);
+        $data = app(\App\Services\Marketing\PostMetricsService::class)->sync($post);
+        $this->assertSame([900, 600, 900, 31, 5, 3, 42], [$data['views'], $data['reach'], $data['impressions'], $data['reactions'], $data['comments'], $data['shares'], $data['clicks']]);
+        $this->assertSame('facebook', $post->fresh()->metrics['source']);
+        $this->assertNull($post->fresh()->metrics_error);
+
+        // thiếu quyền insights: vẫn lưu tương tác, kèm cảnh báo, không lộ token
+        $data = app(\App\Services\Marketing\PostMetricsService::class)->sync($post->fresh());
+        $this->assertSame(40, $data['reactions']);
+        $this->assertStringContainsString('read_insights', $post->fresh()->metrics_error);
+        $this->assertStringNotContainsString('EAAB', (string) $post->fresh()->metrics_error);
+    }
+
     public function test_pages_render(): void
     {
         $this->images(2);

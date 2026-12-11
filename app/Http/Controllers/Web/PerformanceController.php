@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\CampaignKpi;
+use App\Models\SocialPost;
 use App\Models\VideoProject;
 use App\Services\Marketing\CampaignPerformance;
 use App\Services\Marketing\PostMetricsService;
@@ -29,14 +30,21 @@ class PerformanceController extends Controller
         $days = in_array((int) $request->query('days'), [7, 30, 90, 365], true) ? (int) $request->query('days') : 30;
         $campaignId = $request->integer('campaign_id') ?: null;
 
-        $videos = VideoProject::with('campaign:id,name', 'socialAccount:id,name')
+        $published = fn (string $model) => $model::with('campaign:id,name', 'socialAccount:id,name')
             ->where('status', 'published')->where('published_at', '>=', now()->subDays($days))
             ->when($campaignId, fn ($q) => $q->where('campaign_id', $campaignId))
             ->get();
+        $videos = $published(VideoProject::class)->concat($published(SocialPost::class));
+        $kind = in_array($request->query('kind'), ['video', 'post'], true) ? $request->query('kind') : null;
+        if ($kind) {
+            $videos = $videos->filter(fn ($v) => ($v instanceof SocialPost) === ($kind === 'post'));
+        }
 
         $m = fn ($v, $k) => (int) ($v->metrics[$k] ?? 0);
         $rows = $videos->map(fn ($v) => [
             'video' => $v,
+            'url' => $v instanceof SocialPost ? route('posts.show', $v) : route('studio.show', $v),
+            'kind' => $v instanceof SocialPost ? $v->typeLabel() : '🎬 Video',
             'views' => $m($v, 'views'), 'reach' => $m($v, 'reach'),
             'engagements' => $m($v, 'reactions') + $m($v, 'comments') + $m($v, 'shares'),
             'comments' => $m($v, 'comments'), 'shares' => $m($v, 'shares'),
@@ -53,7 +61,7 @@ class PerformanceController extends Controller
         $totals['rate'] = $totals['reach'] ? round($totals['engagements'] / $totals['reach'] * 100, 2) : null;
 
         return view('reports.performance', [
-            'rows' => $rows->values(), 'totals' => $totals, 'days' => $days, 'sort' => $sort,
+            'rows' => $rows->values(), 'totals' => $totals, 'days' => $days, 'sort' => $sort, 'kind' => $kind,
             'campaigns' => Campaign::orderBy('name')->get(['id', 'name']), 'campaignId' => $campaignId,
             'byCampaign' => $rows->groupBy(fn ($r) => $r['video']->campaign?->name ?? 'Không gắn chiến dịch')
                 ->map(fn ($g) => ['posts' => $g->count(), 'views' => $g->sum('views'), 'engagements' => $g->sum('engagements')])
@@ -64,8 +72,19 @@ class PerformanceController extends Controller
     /** Lấy số liệu mới ngay cho một bài (nút "Cập nhật số liệu"). */
     public function refresh(Request $request, VideoProject $video, PostMetricsService $metrics)
     {
+        return $this->refreshItem($request, $video, $metrics);
+    }
+
+    /** Như refresh(), cho bài đăng chữ / ảnh / album. */
+    public function refreshPost(Request $request, SocialPost $post, PostMetricsService $metrics)
+    {
+        return $this->refreshItem($request, $post, $metrics);
+    }
+
+    private function refreshItem(Request $request, VideoProject|SocialPost $video, PostMetricsService $metrics)
+    {
         abort_unless(self::canSee($request->user()), 403);
-        abort_unless($video->status === 'published', 409, 'Video chưa được đăng.');
+        abort_unless($video->status === 'published', 409, 'Bài chưa được đăng.');
         if ($video->metrics_synced_at && $video->metrics_synced_at->gt(now()->subMinutes(2))) {
             return back()->with('success', 'Số liệu vừa được cập nhật, thử lại sau ít phút.');
         }

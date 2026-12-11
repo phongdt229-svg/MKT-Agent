@@ -24,6 +24,9 @@ class UserGuideTest extends TestCase
             ->assertSee('Hướng dẫn sử dụng')
             ->assertSee('Sản xuất video &amp; đăng fanpage', false)
             ->assertSee('Lập kế hoạch với AI Manager')
+            ->assertSee('Bài đăng ảnh / chữ / album')
+            ->assertSee('Tự làm clip cho từng cảnh')
+            ->assertSee('Thư viện file')
             ->assertDontSee('Token, chi phí &amp; ngân sách AI', false)
             ->assertDontSee('🛠️ Quản trị')
             ->assertSee('Câu hỏi thường gặp')
@@ -31,7 +34,8 @@ class UserGuideTest extends TestCase
 
         $this->actingAs($this->users['auditor'])->get('/help')->assertOk()
             ->assertSee('Token, chi phí &amp; ngân sách AI', false)
-            ->assertDontSee('Sản xuất video &amp; đăng fanpage', false);
+            ->assertDontSee('Sản xuất video &amp; đăng fanpage', false)
+            ->assertDontSee('Bài đăng ảnh / chữ / album');
 
         $this->actingAs($this->users['admin'])->get('/help')->assertOk()->assertSee('🛠️ Quản trị');
         $this->get('/')->assertOk()->assertSee('❓ Hướng dẫn');

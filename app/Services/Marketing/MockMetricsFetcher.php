@@ -3,6 +3,7 @@
 namespace App\Services\Marketing;
 
 use App\Models\SocialAccount;
+use App\Models\SocialPost;
 use App\Models\VideoProject;
 
 /**
@@ -11,9 +12,9 @@ use App\Models\VideoProject;
  */
 class MockMetricsFetcher implements MetricsFetcher
 {
-    public function fetch(SocialAccount $account, VideoProject $video): array
+    public function fetch(SocialAccount $account, VideoProject|SocialPost $item): array
     {
-        return self::at($video, now());
+        return self::at($item, now());
     }
 
     public function source(): string
@@ -22,14 +23,16 @@ class MockMetricsFetcher implements MetricsFetcher
     }
 
     /** Số liệu mô phỏng tại thời điểm $at (dùng cả cho dữ liệu demo theo ngày). */
-    public static function at(VideoProject $video, \DateTimeInterface $at): array
+    public static function at(VideoProject|SocialPost $video, \DateTimeInterface $at): array
     {
         $seed = crc32((string) ($video->post_id ?: $video->id));
         $hours = max(0, ($at->getTimestamp() - ($video->published_at?->getTimestamp() ?? $at->getTimestamp())) / 3600);
         $growth = 1 - exp(-$hours / 30);
         $potential = 1500 + $seed % 12000;
 
-        $views = (int) round($potential * $growth);
+        $isVideo = $video instanceof VideoProject;
+        // Bài ảnh / chữ: "lượt xem" = số lần bài hiển thị, thường thấp hơn video và không có thời gian xem
+        $views = (int) round($potential * $growth * ($isVideo ? 1 : 0.6));
         $reach = (int) round($views * (1.35 + ($seed % 50) / 100));
         $reactions = (int) round($views * (0.035 + ($seed % 6) / 100));
 
@@ -41,7 +44,7 @@ class MockMetricsFetcher implements MetricsFetcher
             'comments' => (int) round($reactions * (0.12 + ($seed % 7) / 100)),
             'shares' => (int) round($reactions * (0.06 + ($seed % 5) / 100)),
             'clicks' => (int) round($views * (0.012 + ($seed % 4) / 200)),
-            'avg_watch_seconds' => $views ? round(14 + ($seed % 45) + ($seed % 10) / 10, 1) : null,
+            'avg_watch_seconds' => $isVideo && $views ? round(14 + ($seed % 45) + ($seed % 10) / 10, 1) : null,
         ];
     }
 }

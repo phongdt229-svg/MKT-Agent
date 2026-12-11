@@ -16,7 +16,7 @@ class PostMetric extends Model
     public const COUNTERS = ['views', 'reach', 'impressions', 'reactions', 'comments', 'shares', 'clicks'];
 
     protected $fillable = [
-        'organization_id', 'video_project_id', 'campaign_id', 'captured_at',
+        'organization_id', 'video_project_id', 'social_post_id', 'campaign_id', 'captured_at',
         'views', 'reach', 'impressions', 'reactions', 'comments', 'shares', 'clicks', 'avg_watch_seconds', 'source',
     ];
 
@@ -28,5 +28,10 @@ class PostMetric extends Model
     public function video()
     {
         return $this->belongsTo(VideoProject::class, 'video_project_id');
+    }
+
+    public function socialPost()
+    {
+        return $this->belongsTo(SocialPost::class);
     }
 }

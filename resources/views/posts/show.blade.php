@@ -85,6 +85,8 @@
             @if($post->type === 'text' && $n)<p class="small muted">Bài chỉ chữ: {{ $n }} ảnh đã chọn sẽ không được đăng.</p>@endif
         </div>
 
+        @if($post->status === 'published')@include('partials.post_metrics', ['video' => $post])@endif
+
         <div class="card">
             <div class="actions" style="justify-content:space-between">
                 <h2 style="margin:0">Gợi ý caption của AI</h2>

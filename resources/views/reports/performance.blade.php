@@ -4,12 +4,12 @@
 @php
     $num = fn ($x) => number_format((float) $x, 0, ',', '.');
     $pct = fn ($x) => $x === null ? '—' : number_format($x, 2, ',', '.').'%';
-    $q = fn (array $over) => route('reports.performance', array_filter(array_merge(['days' => $days, 'sort' => $sort, 'campaign_id' => $campaignId], $over)));
+    $q = fn (array $over) => route('reports.performance', array_filter(array_merge(['days' => $days, 'sort' => $sort, 'campaign_id' => $campaignId, 'kind' => $kind], $over)));
 @endphp
 <div class="page-head">
     <div>
         <h1>📈 Hiệu quả bài đăng</h1>
-        <p class="muted">Lượt xem, tiếp cận và tương tác của các video đã đăng fanpage. Số liệu tự cập nhật mỗi giờ.</p>
+        <p class="muted">Lượt xem, tiếp cận và tương tác của video và bài ảnh / chữ đã đăng fanpage. Số liệu tự cập nhật mỗi giờ.</p>
     </div>
     <form method="GET" class="actions filter-inline">
         <select name="days" onchange="this.form.submit()" aria-label="Khoảng thời gian">
@@ -18,6 +18,11 @@
         <select name="campaign_id" onchange="this.form.submit()" aria-label="Chiến dịch">
             <option value="">Mọi chiến dịch</option>
             @foreach($campaigns as $c)<option value="{{ $c->id }}" @selected($campaignId === $c->id)>{{ $c->name }}</option>@endforeach
+        </select>
+        <select name="kind" onchange="this.form.submit()" aria-label="Loại bài">
+            <option value="">Mọi loại bài</option>
+            <option value="video" @selected($kind === 'video')>🎬 Video</option>
+            <option value="post" @selected($kind === 'post')>📝 Ảnh / chữ</option>
         </select>
         <input type="hidden" name="sort" value="{{ $sort }}">
     </form>
@@ -47,8 +52,8 @@
         @foreach($rows as $r)
             @php($v = $r['video'])
             <tr>
-                <td><a href="{{ route('studio.show', $v) }}#metrics">{{ $v->title }}</a>
-                    <div class="small muted">{{ $v->socialAccount?->name }}@if($v->campaign) · {{ $v->campaign->name }}@endif
+                <td><a href="{{ $r['url'] }}#metrics">{{ $v->title }}</a>
+                    <div class="small muted">{{ $r['kind'] }} · {{ $v->socialAccount?->name }}@if($v->campaign) · {{ $v->campaign->name }}@endif
                         @if(($v->metrics['source'] ?? null) === 'mock') · <span class="badge">mô phỏng</span>@endif</div></td>
                 <td class="nowrap">{{ $v->published_at?->setTimezone('Asia/Ho_Chi_Minh')->format('d/m/Y') }}</td>
                 <td class="num">{{ $num($r['views']) }}</td>
@@ -76,5 +81,5 @@
     </table>
 </div>
 @endif
-<p class="small muted">Tỉ lệ tương tác = (cảm xúc + bình luận + chia sẻ) / tiếp cận. Fanpage thật cần token có quyền <code>read_insights</code> và <code>pages_read_engagement</code> để lấy lượt xem và tiếp cận.</p>
+<p class="small muted">Với bài ảnh / chữ, cột "Lượt xem" là số lần bài được hiển thị. Tỉ lệ tương tác = (cảm xúc + bình luận + chia sẻ) / tiếp cận. Fanpage thật cần token có quyền <code>read_insights</code> và <code>pages_read_engagement</code> để lấy lượt xem và tiếp cận.</p>
 @endsection

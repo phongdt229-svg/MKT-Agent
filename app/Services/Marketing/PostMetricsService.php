@@ -5,6 +5,7 @@ namespace App\Services\Marketing;
 use App\Models\Campaign;
 use App\Models\PostMetric;
 use App\Models\SocialAccount;
+use App\Models\SocialPost;
 use App\Models\VideoProject;
 use App\Services\Ai\ProviderException;
 
@@ -27,7 +28,7 @@ class PostMetricsService
      *
      * @return array<string, mixed>|null
      */
-    public function sync(VideoProject $video, bool $checkKpis = true): ?array
+    public function sync(VideoProject|SocialPost $video, bool $checkKpis = true): ?array
     {
         if ($video->status !== 'published' || ! $video->post_id) {
             return null;
@@ -51,7 +52,8 @@ class PostMetricsService
         $warning = $data['warning'] ?? null;
         unset($data['warning']);
         PostMetric::withoutGlobalScopes()->create($data + [
-            'organization_id' => $video->organization_id, 'video_project_id' => $video->id, 'campaign_id' => $video->campaign_id,
+            'organization_id' => $video->organization_id, 'campaign_id' => $video->campaign_id,
+            self::foreignKey($video) => $video->id,
             'captured_at' => now(), 'source' => $fetcher->source(),
         ]);
         $video->forceFill(['metrics' => $data + ['source' => $fetcher->source()], 'metrics_synced_at' => now(), 'metrics_error' => $warning])->save();
@@ -68,12 +70,13 @@ class PostMetricsService
     {
         $count = 0;
         $campaigns = [];
-        VideoProject::withoutGlobalScopes()
+        $due = fn (string $model) => $model::withoutGlobalScopes()
             ->where('status', 'published')->whereNotNull('post_id')
             ->where('published_at', '>=', now()->subDays(self::TRACK_DAYS))
             ->where(fn ($q) => $q->whereNull('metrics_synced_at')->orWhere('metrics_synced_at', '<=', now()->subMinutes(self::MIN_INTERVAL)))
-            ->orderBy('metrics_synced_at')->limit(200)
-            ->get()->each(function (VideoProject $video) use (&$count, &$campaigns) {
+            ->orderBy('metrics_synced_at')->limit(200)->get();
+        $due(VideoProject::class)->concat($due(SocialPost::class))
+            ->each(function (VideoProject|SocialPost $video) use (&$count, &$campaigns) {
                 if ($this->sync($video, checkKpis: false) !== null) {
                     $count++;
                     if ($video->campaign_id) {
@@ -92,14 +95,19 @@ class PostMetricsService
     }
 
     /** Chuỗi số liệu theo thời gian của một bài (cho biểu đồ nhỏ). @return list<array{t: string, views: int, engagements: int}> */
-    public static function history(VideoProject $video, int $limit = 60): array
+    public static function history(VideoProject|SocialPost $video, int $limit = 60): array
     {
-        return PostMetric::withoutGlobalScopes()->where('video_project_id', $video->id)
+        return PostMetric::withoutGlobalScopes()->where(self::foreignKey($video), $video->id)
             ->orderByDesc('captured_at')->limit($limit)->get()->reverse()->values()
             ->map(fn (PostMetric $m) => [
                 't' => $m->captured_at->toIso8601String(),
                 'views' => (int) $m->views,
                 'engagements' => (int) ($m->reactions + $m->comments + $m->shares),
             ])->all();
+    }
+
+    private static function foreignKey(VideoProject|SocialPost $item): string
+    {
+        return $item instanceof SocialPost ? 'social_post_id' : 'video_project_id';
     }
 }
