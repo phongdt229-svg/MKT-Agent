@@ -110,6 +110,12 @@ class Task extends Model
         return self::EXECUTION_STATUSES[$this->execution_status] ?? null;
     }
 
+    /** File đính kèm (thư viện file). */
+    public function attachments(): \Illuminate\Database\Eloquent\Relations\MorphMany
+    {
+        return $this->morphMany(MediaAsset::class, 'attachable')->latest('id');
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(TaskComment::class)->latest('id');

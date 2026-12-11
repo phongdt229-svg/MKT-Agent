@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\AiPlan;
+use App\Models\SocialPost;
 use App\Models\User;
 use App\Models\VideoProject;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -22,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Relation::morphMap(['ai_plan' => AiPlan::class, 'video_project' => VideoProject::class]);
+        Relation::morphMap(['ai_plan' => AiPlan::class, 'video_project' => VideoProject::class, 'social_post' => SocialPost::class]);
 
         // Mỗi permission trong config/rbac.php là một Gate ability: @can('tasks.manage'), can:tasks.manage
         $permissions = array_keys(config('rbac.permissions'));

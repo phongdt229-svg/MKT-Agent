@@ -119,6 +119,9 @@ class AiManagerService
                     'last_error' => 'Lần viết kịch bản đã bị hủy.',
                 ]);
             }
+            if ($post = $run->socialPost) {
+                $post->update(['ai_status' => 'failed', 'last_error' => 'Lần AI viết caption đã bị hủy.']);
+            }
         });
         AuditLogger::log('ai_run.cancelled', $run);
 

@@ -24,6 +24,7 @@
             <a href="{{ route('tasks.index') }}" data-tour="tasks" @class(['active' => request()->routeIs('tasks.index', 'tasks.show', 'tasks.create', 'tasks.edit')])>Nhiệm vụ</a>
             <a href="{{ route('tasks.board') }}" @class(['active' => request()->routeIs('tasks.board')])>Bảng Kanban</a>
             <a href="{{ route('calendar') }}" @class(['active' => request()->routeIs('calendar')])>📅 Lịch nội dung</a>
+            <a href="{{ route('media.index') }}" data-tour="media" @class(['active' => request()->routeIs('media.*')])>🖼️ Thư viện file</a>
             @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
                 <a href="{{ route('reports.performance') }}" data-tour="performance" @class(['active' => request()->routeIs('reports.performance')])>📈 Hiệu quả bài đăng</a>
             @endif
@@ -31,6 +32,7 @@
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
                     <a href="{{ route('studio.index') }}" data-tour="studio" @class(['active' => request()->routeIs('studio.*')])>🎬 Sản xuất video</a>
+                    <a href="{{ route('posts.index') }}" data-tour="posts" @class(['active' => request()->routeIs('posts.*')])>📝 Bài đăng ảnh / chữ</a>
                 @endif
                 @can('providers.view')
                     <a href="{{ route('fanpages.index') }}" @class(['active' => request()->routeIs('fanpages.*')])>📘 Fanpage</a>

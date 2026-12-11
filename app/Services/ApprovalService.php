@@ -6,10 +6,12 @@ use App\Exceptions\BusinessRuleException;
 use App\Models\Agent;
 use App\Models\AiPlan;
 use App\Models\Approval;
+use App\Models\SocialPost;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\VideoProject;
 use App\Services\Ai\AiManagerService;
+use App\Services\Studio\PostService;
 use App\Services\Studio\StudioService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +24,7 @@ class ApprovalService
 {
     public const ACTIONS = ['approve', 'reject', 'request_changes', 'comment'];
 
-    public function __construct(private AiManagerService $aiManager, private StudioService $studio) {}
+    public function __construct(private AiManagerService $aiManager, private StudioService $studio, private PostService $posts) {}
 
     public function decide(Approval $approval, User $user, string $action, ?string $comment = null): Approval
     {
@@ -52,6 +54,13 @@ class ApprovalService
                 'approve' => $this->studio->approve($approval, $user, $comment),
                 'reject' => $this->studio->reject($approval, $user, $comment),
                 'request_changes' => $this->studio->requestChanges($approval, $user, $comment),
+                default => throw new BusinessRuleException('Hành động không hợp lệ.', 'INVALID_ACTION'),
+            };
+        } elseif ($approval->subject instanceof SocialPost) {
+            $result = match ($action) {
+                'approve' => $this->posts->approve($approval, $user, $comment),
+                'reject' => $this->posts->reject($approval, $user, $comment),
+                'request_changes' => $this->posts->requestChanges($approval, $user, $comment),
                 default => throw new BusinessRuleException('Hành động không hợp lệ.', 'INVALID_ACTION'),
             };
         } else {

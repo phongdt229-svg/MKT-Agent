@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\AiPlan;
 use App\Models\Approval;
+use App\Models\SocialPost;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\VideoProject;
@@ -89,6 +90,7 @@ final class Notifier
 
         return match (true) {
             $subject instanceof VideoProject => ['video', $subject->title, route('studio.show', $subject)],
+            $subject instanceof SocialPost => ['bài đăng', $subject->title, route('posts.show', $subject)],
             $subject instanceof AiPlan => ['kế hoạch AI', $subject->title ?? 'Kế hoạch #'.$subject->id, route('ai.plans.show', $subject)],
             default => ['đề xuất', '#'.$approval->id, route('approvals.index')],
         };
@@ -106,6 +108,18 @@ final class Notifier
             }
         }
         self::send($users->filter(), $kind, $title, $body, route('studio.show', $video), $icon, ['video_project_id' => $video->id]);
+    }
+
+    // ───────────── Bài đăng ảnh / chữ ─────────────
+
+    public static function post(SocialPost $post, string $kind, string $title, string $body, string $icon): void
+    {
+        $users = collect([$post->created_by ? User::find($post->created_by) : null]);
+        $approval = $post->latestApproval();
+        if ($approval?->decided_by) {
+            $users->push(User::find($approval->decided_by));
+        }
+        self::send($users->filter(), $kind, $title, $body, route('posts.show', $post), $icon, ['social_post_id' => $post->id]);
     }
 
     // ───────────── Nhiệm vụ ─────────────

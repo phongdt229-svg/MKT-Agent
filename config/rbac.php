@@ -22,7 +22,8 @@ return [
         'agents.view' => 'Xem Agent',
         'agents.manage' => 'Thêm/sửa/bật/tắt Agent',
         'ai.plan' => 'Gửi yêu cầu AI Manager lập kế hoạch',
-        'studio.produce' => 'Sản xuất video: viết kịch bản, làm phim AI, gửi duyệt đăng fanpage',
+        'studio.produce' => 'Sản xuất video và bài đăng: viết kịch bản/caption, làm phim AI, gửi duyệt đăng fanpage',
+        'media.manage' => 'Tải file lên thư viện (ảnh, video, tài liệu)',
         'approvals.decide' => 'Phê duyệt / từ chối đề xuất',
         'audit.view' => 'Xem Audit Log',
         'reports.view' => 'Xem báo cáo usage/chi phí',
@@ -39,7 +40,7 @@ return [
                 'campaigns.view', 'campaigns.manage', 'brand.manage',
                 'tasks.view_all', 'tasks.manage', 'tasks.update_own',
                 'providers.view', 'agents.view', 'agents.manage',
-                'ai.plan', 'studio.produce', 'approvals.decide', 'audit.view', 'reports.view',
+                'ai.plan', 'studio.produce', 'media.manage', 'approvals.decide', 'audit.view', 'reports.view',
             ],
         ],
         'team_leader' => [
@@ -47,12 +48,12 @@ return [
             'permissions' => [
                 'campaigns.view', 'campaigns.manage', 'brand.manage',
                 'tasks.view_all', 'tasks.manage', 'tasks.update_own',
-                'agents.view', 'ai.plan', 'studio.produce',
+                'agents.view', 'ai.plan', 'studio.produce', 'media.manage',
             ],
         ],
         'marketer' => [
             'label' => 'Nhân viên Marketing',
-            'permissions' => ['campaigns.view', 'tasks.update_own', 'ai.plan', 'studio.produce'],
+            'permissions' => ['campaigns.view', 'tasks.update_own', 'ai.plan', 'studio.produce', 'media.manage'],
         ],
         'reviewer' => [
             'label' => 'Người phê duyệt',

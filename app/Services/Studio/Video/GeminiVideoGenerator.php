@@ -52,6 +52,7 @@ class GeminiVideoGenerator implements VideoGenerator
 
         $state = $project->video_clips;
         $reusable = is_array($state)
+            && ($state['provider'] ?? 'gemini') === 'gemini' // không dùng lẫn trạng thái clip tự upload / dịch vụ khác
             && ($state['version'] ?? null) === $project->script_version
             && ($state['resolution'] ?? null) === $cfg['resolution']
             && empty($state['completed'])

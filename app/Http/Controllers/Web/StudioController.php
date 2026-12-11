@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\MediaAsset;
+use App\Services\MediaService;
 use App\Models\SocialAccount;
 use App\Models\VideoProject;
 use App\Services\ApprovalService;
@@ -74,6 +76,9 @@ class StudioController extends Controller
             'video' => $video,
             'approval' => $video->latestApproval()?->load('events.actor:id,name', 'decider:id,name'),
             'fanpages' => SocialAccount::where('enabled', true)->orderBy('name')->get(),
+            'videoAssets' => $request->user()->hasPermission('studio.produce') && $video->canRender()
+                ? MediaAsset::where('kind', 'video')->latest('id')->limit(50)->get(['id', 'title', 'original_name', 'duration', 'size'])
+                : collect(),
         ]);
     }
 
@@ -176,6 +181,36 @@ class StudioController extends Controller
         $this->studio->startRender($video, $request->user());
 
         return redirect()->route('studio.show', $video)->with('success', 'Đạo diễn phim AI đã bắt đầu làm phim.');
+    }
+
+    /** Gắn clip tự làm cho 1 cảnh: upload file mới hoặc chọn video có sẵn trong thư viện. */
+    public function uploadClip(Request $request, VideoProject $video, int $scene)
+    {
+        abort_unless($request->user()->hasPermission('studio.produce'), 403);
+        $org = $request->user()->organization_id;
+        $data = $request->validate([
+            'clip' => ['required_without:media_id', 'nullable', ...MediaService::rules('video')],
+            'media_id' => ['required_without:clip', 'nullable', 'integer', Rule::exists('media_assets', 'id')->where('organization_id', $org)->where('kind', 'video')],
+        ], [
+            'clip.required_without' => 'Hãy chọn file video hoặc một video trong thư viện.',
+            'clip.extensions' => 'Clip phải là video MP4, MOV, WEBM hoặc M4V.',
+            'clip.max' => 'Clip vượt dung lượng tối đa '.round(config('media.max_kb.video') / 1024).' MB.',
+            'clip.uploaded' => 'Tải clip thất bại (có thể vượt giới hạn upload của máy chủ).',
+        ], ['clip' => 'clip', 'media_id' => 'video trong thư viện']);
+
+        $source = $request->hasFile('clip') ? $request->file('clip') : MediaAsset::findOrFail($data['media_id']);
+        $this->studio->attachClip($video, $request->user(), $scene - 1, $source);
+
+        return redirect()->to(route('studio.show', $video).'#own-clips')->with('success', 'Đã gắn clip cho cảnh '.$scene.'.');
+    }
+
+    public function finishClips(Request $request, VideoProject $video)
+    {
+        abort_unless($request->user()->hasPermission('studio.produce'), 403);
+        $video = $this->studio->finishClips($video, $request->user());
+        $note = $video->video_clips['merge_note'] ?? null;
+
+        return redirect()->route('studio.show', $video)->with('success', 'Đã ghép clip và gửi người phê duyệt.'.($note ? ' Lưu ý: '.$note : ''));
     }
 
     public function decide(Request $request, VideoProject $video)

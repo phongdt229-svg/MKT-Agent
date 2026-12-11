@@ -33,10 +33,11 @@ Artisan::command('demo:reset {--force : Không hỏi xác nhận}', function () 
 |   local:  php artisan schedule:work
 |   server: cron mỗi phút  * * * * * php /path/artisan schedule:run
 */
-Artisan::command('studio:publish-scheduled', function (App\Services\Studio\StudioService $studio) {
+Artisan::command('studio:publish-scheduled', function (App\Services\Studio\StudioService $studio, App\Services\Studio\PostService $posts) {
     $n = $studio->publishDue();
-    $this->info($n ? "Đã đưa {$n} video tới giờ hẹn vào hàng đợi đăng fanpage." : 'Không có video nào tới giờ đăng.');
-})->purpose('Đăng các video đã duyệt tới giờ hẹn');
+    $p = $posts->publishDue();
+    $this->info($n || $p ? "Đã đưa {$n} video và {$p} bài đăng tới giờ hẹn vào hàng đợi đăng fanpage." : 'Không có video / bài đăng nào tới giờ đăng.');
+})->purpose('Đăng các video và bài đăng ảnh/chữ đã duyệt tới giờ hẹn');
 
 Artisan::command('tasks:notify-overdue', function () {
     $sent = 0;

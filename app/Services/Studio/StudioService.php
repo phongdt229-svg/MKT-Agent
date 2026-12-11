@@ -2,7 +2,12 @@
 
 namespace App\Services\Studio;
 
+use App\Services\Studio\Video\ClipMerger;
 use App\Services\Studio\Video\GeminiVideoGenerator;
+use App\Models\MediaAsset;
+use App\Services\MediaService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use App\Support\AiBudget;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\PublishVideoJob;
@@ -303,9 +308,17 @@ class StudioService
             return false;
         }
 
-        DB::transaction(function () use ($project, $result) {
+        $this->completeRender($project, $result->url, $result->isMock);
+
+        return false;
+    }
+
+    /** Video đã có (AI làm xong hoặc ghép clip tự upload) → chờ duyệt. */
+    private function completeRender(VideoProject $project, ?string $url, bool $isMock): void
+    {
+        DB::transaction(function () use ($project, $url, $isMock) {
             $project->update([
-                'video_url' => $result->url, 'video_is_mock' => $result->isMock,
+                'video_url' => $url, 'video_is_mock' => $isMock,
                 'rendered_at' => now(), 'status' => 'pending_approval', 'last_error' => null,
             ]);
             if ($project->video_cost_usd !== null) {
@@ -314,8 +327,93 @@ class StudioService
             $this->submitForApproval($project);
             Notifier::video($project, 'video_rendered', 'Video đã làm xong: '.$project->title, 'Phim đã dựng xong và được gửi tới người phê duyệt.', '🎬');
         });
+    }
 
-        return false;
+    // ───────────────────────── 2b. Clip tự làm (upload) ─────────────────────────
+
+    /**
+     * Gắn clip tự làm (Google Flow, CapCut, quay điện thoại…) vào 1 cảnh: file mới được lưu vào thư viện,
+     * hoặc chọn video có sẵn trong thư viện. Cảnh đã có clip (kể cả do AI làm) được giữ lại.
+     */
+    public function attachClip(VideoProject $project, User $user, int $index, UploadedFile|MediaAsset $source): VideoProject
+    {
+        if (! $project->canRender()) {
+            throw new BusinessRuleException('Chỉ thêm clip khi đã có kịch bản và video chưa gửi duyệt (hoặc đang cần chỉnh sửa).', 'VIDEO_CANNOT_RENDER', 409);
+        }
+        $scenes = $project->script['scenes'] ?? [];
+        if (! isset($scenes[$index])) {
+            throw new BusinessRuleException('Cảnh không tồn tại trong kịch bản hiện tại.', 'SCENE_NOT_FOUND', 404);
+        }
+        $asset = $source instanceof UploadedFile
+            ? app(MediaService::class)->store($source, $user, ['title' => 'Cảnh '.($index + 1).' – '.$project->title, 'campaign_id' => $project->campaign_id], 'video')
+            : $source;
+        if ($asset->kind !== 'video' || ! $asset->exists()) {
+            throw new BusinessRuleException('File được chọn không phải video hoặc không còn trong thư viện.', 'MEDIA_TYPE_NOT_ALLOWED', 422);
+        }
+
+        $state = $this->manualState($project);
+        $ext = strtolower(pathinfo($asset->path, PATHINFO_EXTENSION)) ?: 'mp4';
+        $path = sprintf('studio/%d/v%d/scene-%02d-own.%s', $project->id, $state['version'], $index + 1, $ext);
+        $stream = Storage::disk($asset->disk)->readStream($asset->path);
+        Storage::disk('public')->put($path, $stream);
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
+        $seconds = (int) round($asset->duration ?: ($scenes[$index]['duration_seconds'] ?? 5));
+        $state['clips'][$index] = [
+            'status' => 'done', 'seconds' => max(1, $seconds), 'path' => $path, 'source' => 'upload', 'media_id' => $asset->id,
+            'url' => Storage::disk('public')->url($path).'?v='.time(), 'bytes' => $asset->size,
+        ];
+        $project->update(['video_clips' => $state, 'last_error' => null]);
+        AuditLogger::log('video.clip_attached', $project, ['scene' => $index + 1, 'media_id' => $asset->id]);
+
+        return $project->fresh();
+    }
+
+    /** Đủ clip cho mọi cảnh → ghép (ffmpeg) và gửi duyệt. Không tốn phí AI. */
+    public function finishClips(VideoProject $project, User $user): VideoProject
+    {
+        if (! $project->canRender()) {
+            throw new BusinessRuleException('Video không ở trạng thái ghép clip được.', 'VIDEO_CANNOT_RENDER', 409);
+        }
+        $state = $project->video_clips;
+        if (($state['provider'] ?? null) !== 'manual' || ($state['version'] ?? null) !== $project->script_version) {
+            throw new BusinessRuleException('Chưa có clip nào được upload cho kịch bản hiện tại.', 'NO_CLIPS', 422);
+        }
+        $missing = collect($state['clips'])->reject(fn ($c) => ($c['status'] ?? '') === 'done')->keys()->map(fn ($i) => $i + 1);
+        if ($missing->isNotEmpty()) {
+            throw new BusinessRuleException('Còn thiếu clip cho cảnh: '.$missing->implode(', ').'.', 'CLIPS_MISSING', 422);
+        }
+
+        [$state['merged_url'], $state['merge_note']] = ClipMerger::normalizeAndMerge($project, $state);
+        $state['completed'] = true;
+        $project->update([
+            'video_clips' => $state, 'video_provider' => 'manual', 'video_job_ref' => null,
+            'video_cost_usd' => $state['cost_usd'] ?? 0, 'render_started_at' => now(), 'render_attempts' => 0,
+        ]);
+        AuditLogger::log('video.clips_merged', $project, ['clips' => count($state['clips']), 'merged' => (bool) $state['merged_url']]);
+        $this->completeRender($project, $state['merged_url'], false);
+
+        return $project->fresh();
+    }
+
+    /** Trạng thái clip của bản kịch bản hiện tại; giữ các cảnh đã xong (kể cả cảnh AI đã làm). */
+    private function manualState(VideoProject $project): array
+    {
+        $scenes = $project->script['scenes'] ?? [];
+        $state = $project->video_clips;
+        $same = is_array($state) && ($state['version'] ?? null) === $project->script_version && count($state['clips'] ?? []) === count($scenes);
+        $clips = [];
+        foreach ($scenes as $i => $scene) {
+            $old = $same ? ($state['clips'][$i] ?? null) : null;
+            $clips[$i] = ($old && ($old['status'] ?? '') === 'done') ? $old : ['status' => 'pending', 'seconds' => (int) ($scene['duration_seconds'] ?? 5)];
+        }
+
+        return [
+            'provider' => 'manual', 'model' => null, 'resolution' => '720p', 'version' => $project->script_version,
+            'estimate_usd' => 0, 'cost_usd' => $same ? (float) ($state['cost_usd'] ?? 0) : 0,
+            'completed' => false, 'merged_url' => null, 'merge_note' => null, 'clips' => $clips,
+        ];
     }
 
     private function failRender(VideoProject $project, string $message): void

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\SocialPost;
 use App\Models\Task;
 use App\Models\VideoProject;
 use App\Support\OfficeTheme;
@@ -11,7 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 /**
- * Lịch nội dung theo tháng: video hẹn giờ / đã đăng, deadline nhiệm vụ, chiến dịch bắt đầu / kết thúc,
+ * Lịch nội dung theo tháng: video & bài đăng ảnh/chữ hẹn giờ / đã đăng, deadline nhiệm vụ, chiến dịch bắt đầu / kết thúc,
  * và các ngày lễ / sự kiện marketing Việt Nam (kể cả âm lịch) để lên kế hoạch sớm.
  */
 class CalendarController extends Controller
@@ -36,14 +37,16 @@ class CalendarController extends Controller
         }
 
         if ($user->hasPermission('studio.produce') || $user->hasPermission('approvals.decide')) {
-            $videos = VideoProject::query()
-                ->where(fn ($q) => $q->whereBetween('scheduled_at', [$gridFrom->utc(), $gridTo->endOfDay()->utc()])
-                    ->orWhereBetween('published_at', [$gridFrom->utc(), $gridTo->endOfDay()->utc()]))
-                ->get(['id', 'title', 'status', 'scheduled_at', 'published_at']);
+            $inRange = fn ($q) => $q->whereBetween('scheduled_at', [$gridFrom->utc(), $gridTo->endOfDay()->utc()])
+                ->orWhereBetween('published_at', [$gridFrom->utc(), $gridTo->endOfDay()->utc()]);
+            $cols = ['id', 'title', 'status', 'scheduled_at', 'published_at'];
+            $videos = VideoProject::query()->where($inRange)->get($cols)
+                ->concat(SocialPost::query()->where($inRange)->where('status', '!=', 'rejected')->get($cols));
             foreach ($videos as $v) {
+                $url = $v instanceof SocialPost ? route('posts.show', $v) : route('studio.show', $v);
                 if ($v->status === 'published' && $v->published_at) {
                     $at = $v->published_at->setTimezone($tz);
-                    $push($at->format('Y-m-d'), ['type' => 'published', 'icon' => '📣', 'label' => $v->title, 'url' => route('studio.show', $v), 'time' => $at->format('H:i')]);
+                    $push($at->format('Y-m-d'), ['type' => 'published', 'icon' => '📣', 'label' => $v->title, 'url' => $url, 'time' => $at->format('H:i')]);
                 } elseif ($v->scheduled_at) {
                     $at = $v->scheduled_at->setTimezone($tz);
                     [$type, $icon] = match ($v->status) {
@@ -51,7 +54,7 @@ class CalendarController extends Controller
                         'publish_failed' => ['failed', '⚠️'],
                         default => ['planned', '📝'], // chưa duyệt: dự kiến đăng
                     };
-                    $push($at->format('Y-m-d'), ['type' => $type, 'icon' => $icon, 'label' => $v->title, 'url' => route('studio.show', $v), 'time' => $at->format('H:i')]);
+                    $push($at->format('Y-m-d'), ['type' => $type, 'icon' => $icon, 'label' => $v->title, 'url' => $url, 'time' => $at->format('H:i')]);
                 }
             }
         }

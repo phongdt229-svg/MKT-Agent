@@ -91,7 +91,7 @@
             @php $clips = collect($video->video_clips['clips'] ?? [])->where('status', 'done')->values(); @endphp
             @if($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
-                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'zhipu' => 'Zhipu CogVideoX', 'magichour' => 'Magic Hour'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
+                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'zhipu' => 'Zhipu CogVideoX', 'magichour' => 'Magic Hour', 'manual' => 'Clip tự làm'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
             @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())
                 <div class="player" style="{{ $playerStyle }}"><video id="clipPlayer" src="{{ $clips[0]['url'] }}" controls playsinline preload="metadata" data-clips='@json($clips->pluck('url'))'></video></div>
                 <p class="small muted" style="margin-top:8px">Phát lần lượt {{ $clips->count() }} cảnh (<span id="clipNo">1</span>/{{ $clips->count() }}) ·
@@ -184,6 +184,62 @@
         @endif
     </div>
 </div>
+@if($canProduce && $video->canRender())
+    @php
+        $ownState = $video->video_clips;
+        $ownSame = is_array($ownState) && ($ownState['version'] ?? null) === $video->script_version && count($ownState['clips'] ?? []) === count($scenes);
+        $ownClips = $ownSame ? $ownState['clips'] : [];
+        $ownDone = collect($ownClips)->where('status', 'done')->count();
+    @endphp
+    <div class="card" id="own-clips">
+        <h2>🎞️ Tự làm clip cho từng cảnh (miễn phí)</h2>
+        <p class="small muted">Không muốn tốn phí AI? Copy prompt của từng cảnh sang <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Google Flow ↗</a>, CapCut, Canva…
+            hoặc tự quay bằng điện thoại, rồi upload clip vào đúng cảnh. Đủ clip thì bấm <strong>Ghép &amp; gửi duyệt</strong>: app chuẩn hóa về 1280×720 và ghép thành 1 video.
+            Clip mới được lưu vào <a href="{{ route('media.index', ['kind' => 'video']) }}">Thư viện file</a>.</p>
+        <p class="small"><strong>{{ $ownDone }}/{{ count($scenes) }}</strong> cảnh đã có clip.</p>
+        @foreach($scenes as $i => $sc)
+            @php $oc = $ownClips[$i] ?? null; $done = ($oc['status'] ?? '') === 'done'; @endphp
+            <div class="clip-row">
+                <div><strong>#{{ $i + 1 }}</strong><div class="small muted">{{ $sc['duration_seconds'] }}s</div></div>
+                <div>
+                    <div class="small">{{ $sc['visual'] }}</div>
+                    <div class="clip-prompt" id="prompt-{{ $i }}">{{ $sc['video_prompt'] }}</div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy="prompt-{{ $i }}">📋 Copy prompt</button>
+                    @if($done)<span class="clip-done small">✓ Đã có clip{{ ($oc['source'] ?? '') === 'upload' ? ' tự làm' : ' AI' }} · {{ $oc['seconds'] }}s</span>@endif
+                    @if($done)<div class="clip-preview" style="margin-top:8px;max-width:320px"><video src="{{ $oc['url'] }}" controls preload="metadata" playsinline></video></div>@endif
+                </div>
+                <div class="clip-forms">
+                    <form method="POST" action="{{ route('studio.clips.upload', [$video, $i + 1]) }}" enctype="multipart/form-data">
+                        @csrf
+                        <label class="small" for="clip-{{ $i }}">{{ $done ? 'Thay bằng file khác' : 'Upload clip' }} (MP4/MOV/WEBM ≤ {{ round(config('media.max_kb.video') / 1024) }} MB)</label>
+                        <input id="clip-{{ $i }}" type="file" name="clip" accept="video/mp4,video/quicktime,video/webm,.m4v" required>
+                        <button class="btn btn-sm">⬆️ Gắn vào cảnh {{ $i + 1 }}</button>
+                    </form>
+                    @if($videoAssets->isNotEmpty())
+                    <form method="POST" action="{{ route('studio.clips.upload', [$video, $i + 1]) }}">
+                        @csrf
+                        <label class="small" for="lib-{{ $i }}">…hoặc chọn từ thư viện</label>
+                        <select id="lib-{{ $i }}" name="media_id" required><option value="">— chọn video —</option>
+                            @foreach($videoAssets as $va)<option value="{{ $va->id }}">{{ \Illuminate\Support\Str::limit($va->title ?: $va->original_name, 40) }}{{ $va->duration ? ' · '.round($va->duration).'s' : '' }}</option>@endforeach</select>
+                        <button class="btn btn-secondary btn-sm">Dùng video này</button>
+                    </form>
+                    @endif
+                </div>
+            </div>
+        @endforeach
+        <form method="POST" action="{{ route('studio.clips.finish', $video) }}" style="margin-top:12px">@csrf
+            <button class="btn" @disabled($ownDone < count($scenes))>🎬 Ghép &amp; gửi duyệt</button>
+            @if($ownDone < count($scenes))<span class="small muted">Cần đủ clip cho {{ count($scenes) }} cảnh.</span>@endif
+        </form>
+        @error('clip')<div class="error">{{ $message }}</div>@enderror
+        @error('media_id')<div class="error">{{ $message }}</div>@enderror
+    </div>
+    <script>document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+        const t = document.getElementById(b.dataset.copy).textContent.trim();
+        try { await navigator.clipboard.writeText(t); b.textContent = '✓ Đã copy'; } catch { b.textContent = 'Không copy được — hãy bôi đen để copy'; }
+        setTimeout(() => { b.textContent = '📋 Copy prompt'; }, 2000);
+    }));</script>
+@endif
 @elseif($video->status === 'published')
     @include('partials.post_metrics', ['video' => $video])
 @elseif($video->status === 'failed')

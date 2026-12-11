@@ -10,6 +10,7 @@
 return [
     // Agent phụ trách từng khâu (mã trong Agent Registry)
     'script_agent_code' => 'script_writer',
+    'post_agent_code' => env('STUDIO_POST_AGENT', 'content_writer'), // agent viết caption bài ảnh/chữ (fallback: script_writer)
     'video_agent_code' => 'video_producer',
     'publisher_agent_code' => 'fanpage_manager',
 
@@ -68,6 +69,7 @@ return [
         ],
         // Đường dẫn ffmpeg để ghép các cảnh thành 1 file (không có thì vẫn xem từng cảnh được)
         'ffmpeg' => env('FFMPEG_PATH', 'ffmpeg'),
+        'ffprobe' => env('FFPROBE_PATH', 'ffprobe'), // đọc độ dài clip tự upload, kiểm tra clip có tiếng
         // Giả lập thời gian render của Mock (giây) để thấy tiến trình
         'mock_render_seconds' => (int) env('VIDEO_MOCK_RENDER_SECONDS', 8),
         'poll_seconds' => (int) env('VIDEO_POLL_SECONDS', 5),
