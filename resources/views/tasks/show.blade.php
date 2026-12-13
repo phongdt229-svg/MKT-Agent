@@ -42,6 +42,37 @@
             @if($task->result_url)<p><a href="{{ $task->result_url }}" target="_blank" rel="noopener noreferrer">{{ $task->result_url }}</a></p>@endif
         </div>
 
+        <div class="card" id="attachments">
+            <h2>📎 File đính kèm</h2>
+            @php $files = $task->attachments()->with('uploader:id,name')->get(); @endphp
+            @if($files->isEmpty())<p class="muted small">Chưa có file nào.</p>@else
+            <ul class="file-list">
+                @foreach($files as $f)
+                    <li>
+                        @if($f->kind === 'image')<a href="{{ $f->url() }}" target="_blank" rel="noopener"><img src="{{ $f->url() }}" alt="" loading="lazy" class="file-thumb"></a>
+                        @else<span class="file-icon" aria-hidden="true">{{ $f->icon() }}</span>@endif
+                        <div class="file-meta"><a href="{{ $f->url() }}" target="_blank" rel="noopener">{{ $f->displayName() }}</a>
+                            <div class="small muted">{{ $f->humanSize() }} · {{ $f->uploader?->name }} · {{ $f->created_at->format('d/m/Y H:i') }}</div></div>
+                        <a class="btn btn-secondary btn-sm" href="{{ $f->url(true) }}">Tải về</a>
+                        @if((int) $f->uploaded_by === auth()->id() || auth()->user()->hasPermission('campaigns.manage'))
+                            <form method="POST" action="{{ route('media.destroy', $f) }}" onsubmit="return confirm('Xóa file này?')">@csrf @method('DELETE')<button class="btn btn-secondary btn-sm" aria-label="Xóa {{ $f->displayName() }}">🗑️</button></form>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            @endif
+            @if(auth()->user()->can('comment', $task) && (auth()->user()->hasPermission('media.manage') || auth()->user()->can('update', $task)))
+            <form method="POST" action="{{ route('tasks.attachments', $task) }}" enctype="multipart/form-data" class="upload-form">
+                @csrf
+                <label for="task-files" class="small">Thêm file (ảnh, video, PDF, Word, Excel… tối đa {{ config('media.max_files_per_upload') }} file)</label>
+                <input id="task-files" type="file" name="files[]" multiple required>
+                <button class="btn btn-sm">📎 Đính kèm</button>
+            </form>
+            @error('files')<div class="error">{{ $message }}</div>@enderror
+            @error('files.*')<div class="error">{{ $message }}</div>@enderror
+            @endif
+        </div>
+
         <div class="card">
             <h2>Bình luận</h2>
             <form method="POST" action="{{ route('tasks.comment', $task) }}">

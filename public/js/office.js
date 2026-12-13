@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
-import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=3';
-import { THEMES, autoTheme, lookOf, buildDecor, createWeather } from './office-decor.js?v=1';
+import { buildPerson, setLegs, setArms, STAND_Y, SIT_Y } from './office-person.js?v=5';
+import { seasonLook, createSeason, particleTexture } from './office-season.js?v=4';
+import { buildAmenities, AMENITY_DEPTH } from './office-amenities.js?v=2';
 
 const root = document.getElementById('office');
 const canvasHost = document.getElementById('office-canvas');
@@ -17,6 +18,8 @@ const tableEl = document.getElementById('office-table');
 const STATE_URL = root.dataset.stateUrl;
 const LABELS = JSON.parse(root.dataset.labels);
 const POLL_MS = 5000;
+const THEME = JSON.parse(root.dataset.theme || '{}'); // giao diện theo ngày lễ / mùa (server chọn)
+const LOOK = seasonLook(THEME);
 const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const STATUS_COLORS = {
@@ -60,7 +63,7 @@ if (renderer) {
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2.1;
     controls.minDistance = 7;
-    controls.maxDistance = 70;
+    controls.maxDistance = 95;
 }
 
 // ---------- Texture vẽ bằng canvas (không cần file ảnh) ----------
@@ -85,23 +88,18 @@ function roundRect(ctx, x, y, w, h, r) {
     ctx.closePath();
 }
 
-// Bầu trời hoàng hôn phía sau (chuyển màu tím → hồng đào)
-const skyCanvas = canvasTexture(16, 512, () => {});
-scene.background = skyCanvas.tex;
-function paintSky(stops) {
-    const { ctx: c, canvas } = skyCanvas;
-    const g = c.createLinearGradient(0, 0, 0, canvas.height);
-    [0, 0.45, 0.75, 1].forEach((o, i) => g.addColorStop(o, stops[i]));
+// Bầu trời phía sau: dải màu theo ngày lễ / mùa
+scene.background = canvasTexture(16, 512, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    LOOK.sky.forEach((color, i) => g.addColorStop([0, 0.45, 0.75, 1][i], color));
     c.fillStyle = g;
-    c.fillRect(0, 0, canvas.width, canvas.height);
-    skyCanvas.tex.needsUpdate = true;
-}
-paintSky(lookOf('none').sky);
-scene.fog = new THREE.Fog(0x3b1d6e, 70, 140);
+    c.fillRect(0, 0, w, h);
+}).tex;
+scene.fog = new THREE.Fog(LOOK.fog, 70, 140);
+root.style.background = `linear-gradient(180deg, ${LOOK.sky[0]}, ${LOOK.sky[1]} 45%, ${LOOK.sky[2]} 80%, ${LOOK.sky[3]})`;
 
 // ---------- Ánh sáng ----------
-const hemi = new THREE.HemisphereLight(0xfff7ed, 0x4c1d95, 1.25);
-scene.add(hemi);
+scene.add(new THREE.HemisphereLight(LOOK.hemi[0], LOOK.hemi[1], 1.25));
 const sun = new THREE.DirectionalLight(0xfff1e0, 2.4);
 sun.position.set(16, 26, 14);
 sun.castShadow = true;
@@ -110,9 +108,9 @@ sun.shadow.bias = -0.0004;
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32 });
 scene.add(sun);
 const accentLights = [
-    [0xff4fa3, -16, 6, -4], // hồng — Creative Lab
-    [0x22d3ee, 16, 6, -4],  // xanh — Team Hub
-    [0xa855f7, 0, 7, -6],   // tím — Strategy Hub
+    [LOOK.accents[0], -16, 6, -4], // Creative Lab
+    [LOOK.accents[1], 16, 6, -4],  // Team Hub
+    [LOOK.accents[2], 0, 7, -6],   // Strategy Hub
 ];
 for (const [color, x, y, z] of accentLights) {
     const l = new THREE.PointLight(color, 40, 26, 1.6);
@@ -178,6 +176,10 @@ function neonSign(text, color, width, height, font = 'bold 120px "Segoe UI", sys
     return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
 }
 
+// Đồ trang trí theo ngày lễ / mùa
+const season = createSeason(THEME, { mat, glow, mesh, box, cyl, neonSign, canvasTexture });
+season.attach(scene);
+
 // Poster chiến dịch trên tường
 const POSTERS = [
     ['TẾT 2027', 'Chiến dịch mùa lễ', ['#ff6b6b', '#feca57']],
@@ -186,6 +188,8 @@ const POSTERS = [
     ['NEW APP', 'Ra mắt sản phẩm', ['#54a0ff', '#5f27cd']],
     ['CONTENT ✦ AI', 'Sáng tạo không giới hạn', ['#ff9f43', '#ee5253']],
 ];
+// Poster đầu tiên đổi theo dịp lễ / mùa hiện tại
+if (THEME.name) POSTERS[0] = [THEME.name, THEME.kind === 'event' ? 'Chiến dịch mùa lễ' : 'Chiến dịch theo mùa', [LOOK.sky[2], LOOK.sky[1]]];
 function poster([title, sub, [c1, c2]]) {
     const { tex } = canvasTexture(384, 512, (c, w, h) => {
         const g = c.createLinearGradient(0, 0, w, h);
@@ -229,49 +233,8 @@ scene.add(room);
 let roomKey = '';
 const REC_DEPTH = 16; // chiều sâu dải giải trí ở phía trước
 let gameSpots = []; // điểm chơi/đi dạo của nhân viên rảnh (toạ độ thế giới)
+let amenities = null; // dãy phòng tiện ích (họp, ăn, gym, phim)
 const W = 52;
-
-// ---------- Chủ đề theo mùa / sự kiện ----------
-const decorHost = new THREE.Group();
-scene.add(decorHost);
-const weather = createWeather(THREE, scene, 52);
-let decorKey = '';
-let decorUpdate = null;
-const themeSelect = document.getElementById('office-theme');
-const themeBadge = document.getElementById('office-theme-badge');
-const THEME_STORE = 'office-theme';
-function themeChoice() {
-    let v = new URLSearchParams(location.search).get('theme');
-    if (!v) { try { v = localStorage.getItem(THEME_STORE); } catch { /* bỏ qua */ } }
-    return v && (v === 'auto' || THEMES[v]) ? v : 'auto';
-}
-function applyTheme() {
-    const choice = themeChoice();
-    const key = choice === 'auto' ? autoTheme() : choice;
-    const k = key + ':' + currentDepth;
-    if (themeSelect) {
-        themeSelect.value = choice;
-        themeSelect.options[0].textContent = `Tự động theo ngày (${THEMES[autoTheme()].label})`;
-    }
-    if (themeBadge) themeBadge.textContent = `${THEMES[key].icon} ${THEMES[key].label}`;
-    if (k === decorKey) return;
-    decorKey = k;
-    decorHost.clear();
-    const look = lookOf(key);
-    paintSky(look.sky);
-    scene.fog.color.setHex(look.fog);
-    hemi.color.setHex(look.hemi[0]);
-    hemi.groundColor.setHex(look.hemi[1]);
-    sun.color.setHex(look.sun);
-    const d = buildDecor({ THREE, mat, glow, mesh, box, cyl, neonSign, canvasTexture, W, REC: REC_DEPTH }, key, currentDepth);
-    decorHost.add(d.group);
-    decorUpdate = d.update;
-    weather.set(key, currentDepth);
-}
-themeSelect?.addEventListener('change', () => {
-    try { localStorage.setItem(THEME_STORE, themeSelect.value); } catch { /* bỏ qua */ }
-    applyTheme();
-});
 
 function buildRoom(D, studio) {
     const key = D + ':' + studio.join(',');
@@ -316,12 +279,17 @@ function buildRoom(D, studio) {
     }
 
     // Biển neon thương hiệu + tên khu
-    const logo = neonSign('MKT-AGENT', '#ff4fa3', 11, 2.75);
+    const logo = neonSign('MKT-AGENT', season.signs.logo, 11, 2.75);
     logo.position.set(0, 4.35, -D / 2 + 0.2);
     room.add(logo);
-    const tagline = neonSign('CREATIVE  AI  STUDIO', '#67e8f9', 8, 1.2, 'bold 84px "Segoe UI", system-ui, sans-serif');
-    tagline.position.set(0, 2.95, -D / 2 + 0.2);
+    const tagline = neonSign(season.signs.tagline, season.signs.tag, 11, 1.65, 'bold 84px "Segoe UI", system-ui, sans-serif');
+    tagline.position.set(0, 2.85, -D / 2 + 0.2);
     room.add(tagline);
+    if (season.signs.sub) {
+        const sub = neonSign(season.signs.sub, season.signs.logo, 8, 1.2, 'bold 84px "Segoe UI", system-ui, sans-serif');
+        sub.position.set(0, 1.85, -D / 2 + 0.2);
+        room.add(sub);
+    }
     const zoneSign = (text, color, x) => {
         const s = neonSign(text, color, 9, 1.8, 'bold 110px "Segoe UI", system-ui, sans-serif');
         s.position.set(x, 4.95, -D / 2 + 0.2);
@@ -369,7 +337,8 @@ function buildRoom(D, studio) {
         room.add(g);
     };
     plant(-W / 2 + 1.5, -D / 2 + 1.5, 1.3); plant(W / 2 - 1.5, -D / 2 + 1.5, 1.3);
-    plant(-W / 2 + 1.5, D / 2 - 1.5); plant(W / 2 - 1.5, D / 2 - 1.5); plant(-7, -D / 2 + 1.4); plant(7, -D / 2 + 1.4);
+    plant(-W / 2 + 1.5, D / 2 - 1.5); plant(W / 2 - 1.5, D / 2 - 1.5);
+    if (!season.replacesBackPlants) { plant(-7, -D / 2 + 1.4); plant(7, -D / 2 + 1.4); }
     const beanBag = (x, z, color) => {
         const b = mesh(new THREE.SphereGeometry(0.75, 20, 14), mat(color, { roughness: 0.9 }), x, 0.45, z);
         b.scale.set(1, 0.62, 1);
@@ -573,6 +542,13 @@ function buildRoom(D, studio) {
         sign.position.set(0, 3.95, zs - 3.3);
         room.add(sign);
     }
+
+    // Dãy phòng tiện ích phía trước: Phòng họp · Phòng ăn · Gym · Phòng chiếu phim
+    amenities = buildAmenities(room, D, W, { mat, glow, mesh, box, cyl, canvasTexture, floorShape, label });
+    gameSpots.push(...amenities.spots);
+
+    // Trang trí theo ngày lễ / mùa
+    season.decorate(room, D, W);
 }
 
 // ---------- Strategy Hub: bảng hologram số liệu thật ----------
@@ -598,21 +574,26 @@ function drawKpi(s) {
 }
 drawKpi({});
 
-// ---------- Hạt "ý tưởng" bay lơ lửng ----------
-const sparkCount = 160;
+// ---------- Hạt bay theo mùa (cánh hoa, tuyết, lá, confetti, tim, đom đóm…) ----------
+const sparkCount = LOOK.particles.count ?? 160;
+const FALLING = LOOK.particles.dir === 'down';
 const sparkGeo = new THREE.BufferGeometry();
 const sparkPos = new Float32Array(sparkCount * 3);
 const sparkCol = new Float32Array(sparkCount * 3);
 const sparkSpeed = [];
 for (let i = 0; i < sparkCount; i++) {
     sparkPos.set([(Math.random() - 0.5) * W * 0.95, Math.random() * 6, (Math.random() - 0.5) * 30], i * 3);
-    const c = new THREE.Color(BRAND[i % BRAND.length]);
+    const c = new THREE.Color(LOOK.particles.colors[i % LOOK.particles.colors.length]);
     sparkCol.set([c.r, c.g, c.b], i * 3);
-    sparkSpeed.push(0.15 + Math.random() * 0.35);
+    sparkSpeed.push(FALLING ? 0.35 + Math.random() * 0.5 : 0.15 + Math.random() * 0.35);
 }
 sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
 sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
+const sparkKind = LOOK.particles.kind;
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+    size: { spark: 0.36, ember: 0.34, snow: 0.4, petal: 0.42, leaf: 0.5, heart: 0.55, confetti: 0.36 }[sparkKind] ?? 0.4,
+    map: particleTexture(sparkKind), vertexColors: true, transparent: true, opacity: 0.9, alphaTest: 0.05, toneMapped: false, depthWrite: false,
+}));
 scene.add(sparks);
 
 // ---------- Nhân vật & bàn làm việc ----------
@@ -789,7 +770,6 @@ function sync(list) {
         });
         fitCamera();
     }
-    applyTheme();
     list.forEach((m) => applyMember(members.get(m.key), m));
     if (!panelEl.hidden && panelEl.dataset.key) openPanel(panelEl.dataset.key);
 }
@@ -899,34 +879,40 @@ async function refresh() {
 const clock = new THREE.Clock();
 const tmpV = new THREE.Vector3();
 const SEAT = new THREE.Vector3(0, SIT_Y, 0.95);
-// Nhân viên (và Agent) rảnh: rời ghế, đi dạo và chơi game; có việc thì quay về bàn.
+// Nhân viên (và Agent) rảnh: rời ghế đi chơi game, ăn uống, tập gym, xem phim, họp; có việc thì quay về bàn.
+// Đi theo các điểm trung gian (via) để vào phòng qua cửa thay vì xuyên vách.
+const SIT_PLAYS = new Set(['chill', 'meet', 'eat', 'movie', 'sofa', 'chess']);
+const PLAY_LEAN = { pool: -0.4, chess: -0.15 }; // nghiêng người khi chơi
+const PLAY_ARMS = { pingpong: 'pingpong', arcade: 'arcade', foosball: 'foosball', pool: 'pool', dart: 'dart', shoot: 'shoot', coffee: 'coffee', sofa: 'arcade', chess: 'think', chill: 'chill', meet: 'review', eat: 'eat', movie: 'rest', run: 'walk', lift: 'lift', stretch: 'stretch' };
 function updateWander(entry, dt, t) {
     const { data, parts: p, group } = entry;
     if (data.is_manager || REDUCED_MOTION) return false;
-    const w = p.wander ??= { away: false, target: null, wait: 0, play: null, face: 0, taken: null };
+    const w = p.wander ??= { away: false, returning: false, path: [], wait: 0, play: null, face: 0, spot: null };
     const wantAway = data.status === 'idle' && gameSpots.length > 0;
-    const home = !w.away && !wantAway;
-    if (home) return false;
+    if (!w.away && !wantAway) return false;
     const a = p.avatar.position;
-    let goal;
+    const local = (pt, jitter = 0) => new THREE.Vector3(pt.x - group.position.x + (Math.random() - 0.5) * jitter, STAND_Y, pt.z - group.position.z + (Math.random() - 0.5) * jitter);
+    const exitPath = (sp) => (sp?.via ?? []).slice().reverse().map((v) => local(v));
+
     if (wantAway) {
-        if (!w.away) { w.away = true; w.wait = 0.3; w.target = null; }
-        if (!w.target && w.wait <= 0) {
+        if (!w.away) { w.away = true; w.returning = false; w.wait = 0.3; w.path = []; w.spot = null; w.play = null; }
+        if (w.returning) { w.returning = false; w.path = []; } // đang về bàn thì lại rảnh: đi chơi tiếp
+        if (!w.path.length && !w.play && w.wait <= 0) {
             const taken = new Set([...members.values()].map((e) => e.parts.wander?.spot).filter(Boolean));
             const free = gameSpots.filter((sp) => sp.play === 'stroll' || !taken.has(sp));
             const sp = free[Math.floor(Math.random() * free.length)];
+            w.path = [...exitPath(w.spot), ...(sp.via ?? []).map((v) => local(v)), local(sp, sp.exact ? 0 : 0.4)];
             w.spot = sp;
-            w.target = new THREE.Vector3(sp.x - group.position.x + (Math.random() - 0.5) * 0.4, STAND_Y, sp.z - group.position.z + (Math.random() - 0.5) * 0.4);
-            w.play = null;
         }
-        goal = w.target;
-    } else {
-        goal = SEAT; // quay về ghế
-        w.play = null;
+    } else if (!w.returning) {
+        w.returning = true; w.play = null;
+        w.path = [...exitPath(w.spot), SEAT.clone()];
         w.spot = null;
     }
     w.wait -= dt;
+
     let walking = false;
+    const goal = w.path[0];
     if (goal) {
         tmpV.set(goal.x - a.x, 0, goal.z - a.z);
         const dist = tmpV.length();
@@ -936,32 +922,43 @@ function updateWander(entry, dt, t) {
             tmpV.normalize();
             a.x += tmpV.x * step; a.z += tmpV.z * step;
             p.avatar.rotation.y = Math.atan2(tmpV.x, tmpV.z) + Math.PI;
-        } else if (wantAway) {
-            if (!w.play) { w.play = w.spot.play; w.wait = 5 + Math.random() * 7; w.face = w.spot.face; }
-            if (w.wait <= 0) w.target = null; // chán thì sang chỗ khác
         } else {
-            w.away = false; w.play = null; p.avatar.rotation.y = 0; a.copy(SEAT);
-            return false;
+            w.path.shift();
+            if (!w.path.length) {
+                if (w.returning) { // về tới ghế
+                    w.away = false; w.returning = false; p.avatar.rotation.y = 0; a.copy(SEAT);
+                    return false;
+                }
+                w.play = w.spot.play; w.face = w.spot.face;
+                w.wait = (SIT_PLAYS.has(w.play) ? 9 : 5) + Math.random() * 8;
+            }
         }
+    } else if (w.play && w.wait <= 0) {
+        w.play = null; // chán thì sang chỗ khác
     }
-    // dáng đi / dáng chơi
-    const PLAYS = {
-        pingpong: { arms: 'pingpong' }, arcade: { arms: 'arcade' }, foosball: { arms: 'foosball' },
-        pool: { arms: 'pool', lean: -0.4 }, dart: { arms: 'dart' }, shoot: { arms: 'shoot' },
-        coffee: { arms: 'coffee' }, stroll: { arms: 'hang' },
-        sofa: { arms: 'arcade', sit: 0.6 }, chess: { arms: 'think', sit: 0.56, lean: -0.15 }, chill: { arms: 'chill', sit: 0.8 },
-    };
-    const pl = walking ? null : PLAYS[w.play];
-    setLegs(p, walking ? 'walk' : (pl?.sit ? 'sit' : 'stand'), t * 9);
-    p.avatar.position.y = (pl?.sit ?? STAND_Y) + (walking ? Math.abs(Math.sin(t * 9)) * 0.04 : 0);
+
+    // dáng đứng / ngồi / chạy và độ cao hông
+    const still = !walking && w.play;
+    const sitting = still && SIT_PLAYS.has(w.play);
+    const running = still && w.play === 'run';
+    setLegs(p, walking || running ? 'walk' : sitting ? 'sit' : 'stand', t * (running ? 12 : 9));
+    let baseY = STAND_Y;
+    if (sitting) baseY = (w.play === 'chill' ? 0.8 : SIT_Y) + (w.spot?.y ?? 0);
+    if (running) baseY = STAND_Y + 0.22; // đứng trên băng chạy
+    p.avatar.position.y = baseY + (walking || running ? Math.abs(Math.sin(t * (running ? 12 : 9))) * 0.04 : 0);
+
     if (walking) {
         setArms(p, 'walk', t);
-    } else if (pl) {
+    } else if (w.play === 'stroll') {
+        setArms(p, 'hang', t);
+        p.head.rotation.y = Math.sin(t * 1.2 + p.phase) * 0.6;
+    } else if (w.play) {
         p.avatar.rotation.y = w.face;
-        p.avatar.rotation.x = pl.lean ?? 0;
-        setArms(p, pl.arms, t, p.phase);
-        if (w.play === 'stroll') p.head.rotation.y = Math.sin(t * 1.2 + p.phase) * 0.6;
+        setArms(p, PLAY_ARMS[w.play] ?? 'hang', running ? t * 1.3 : t, p.phase);
+        p.avatar.rotation.x = PLAY_LEAN[w.play] ?? 0;
         if (w.play === 'shoot') p.avatar.position.y += Math.max(0, Math.sin(t * 3 + p.phase)) * 0.06;
+        if (w.play === 'movie') p.head.rotation.x = -0.05;
+        if (w.play === 'meet') p.head.rotation.y = Math.sin(t * 0.7 + p.phase) * 0.5;
     } else { setArms(p, 'hang', t); }
     // nhãn tên và vòng trạng thái đi theo nhân vật
     for (const o of [p.tag, p.bubble, p.floorRing, p.ring, p.bulb]) { o.position.x = a.x; o.position.z = a.z; }
@@ -1030,19 +1027,26 @@ function animate() {
         }
     });
 
-    decorUpdate?.(t);
-    weather.update(dt, t, REDUCED_MOTION);
-
     // hạt ý tưởng bay lên rồi quay lại sàn
     if (!REDUCED_MOTION) {
         const arr = sparkGeo.attributes.position.array;
         for (let i = 0; i < sparkCount; i++) {
-            arr[i * 3 + 1] += sparkSpeed[i] * dt;
-            arr[i * 3] += Math.sin(t * 0.6 + i) * 0.002;
-            if (arr[i * 3 + 1] > 6.5) arr[i * 3 + 1] = 0.2;
+            if (FALLING) { // rơi xuống, đung đưa theo gió
+                arr[i * 3 + 1] -= sparkSpeed[i] * dt;
+                arr[i * 3] += Math.sin(t * 0.9 + i) * 0.006;
+                arr[i * 3 + 2] += Math.cos(t * 0.7 + i * 1.3) * 0.004;
+                if (arr[i * 3 + 1] < 0.05) arr[i * 3 + 1] = 6.5;
+            } else {
+                arr[i * 3 + 1] += sparkSpeed[i] * dt;
+                arr[i * 3] += Math.sin(t * 0.6 + i) * 0.002;
+                if (arr[i * 3 + 1] > 6.5) arr[i * 3 + 1] = 0.2;
+            }
         }
         sparkGeo.attributes.position.needsUpdate = true;
     }
+
+    season.update(dt, t, REDUCED_MOTION);
+    if (!REDUCED_MOTION) amenities?.update(dt, t);
 
     // màn mở đầu: camera lướt vào văn phòng
     if (intro < 1 && !userMovedCamera) {
@@ -1068,11 +1072,12 @@ function fitCamera() {
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
     const byWidth = (halfWidth / Math.tan(hFov / 2)) * 1.02;
-    const byDepth = (currentDepth / 2 / Math.tan(vFov / 2)) * 1.15;
-    const dist = Math.min(70, Math.max(22, byWidth, byDepth * 0.9));
-    const dir = new THREE.Vector3(0, 0.7, 0.71).normalize();
-    camTarget.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 0, 3));
-    controls?.target.set(0, 0.8, 1);
+    const total = currentDepth + AMENITY_DEPTH, zc = AMENITY_DEPTH / 2; // văn phòng + dãy phòng tiện ích phía trước
+    const byDepth = (total / 2 / Math.tan(vFov / 2)) * 1.15;
+    const dist = Math.min(88, Math.max(22, byWidth, byDepth * 0.9));
+    const dir = new THREE.Vector3(0, 0.74, 0.67).normalize();
+    camTarget.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0, 0, 3 + zc));
+    controls?.target.set(0, 0.8, 1 + zc);
     if (intro < 1) {
         introFrom.set(camTarget.x + 18, camTarget.y + 14, camTarget.z + 22);
         if (intro === 0) camera.position.copy(introFrom);

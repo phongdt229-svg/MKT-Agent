@@ -59,13 +59,15 @@
     <div class="alert alert-info" role="status">🎥 Đạo diễn phim AI đang dựng {{ count($scenes) }} cảnh ({{ $fmt($total) }})… Trang tự làm mới.
         @php $clipState = $video->video_clips; $doneClips = collect($clipState['clips'] ?? [])->where('status', 'done')->count(); @endphp
         <div class="small muted">Dịch vụ: {{ $video->video_provider }} · đã kiểm tra {{ $video->render_attempts }} lần
-            @if($clipState && $video->video_provider === 'gemini') · đã xong <strong>{{ $doneClips }}/{{ count($clipState['clips'] ?? []) }}</strong> cảnh · chi phí ≈ ${{ number_format($clipState['cost_usd'] ?? 0, 2) }} / ước tính ${{ number_format($clipState['estimate_usd'] ?? 0, 2) }}@endif
+            @if($clipState && in_array($video->video_provider, ['gemini', 'zhipu', 'magichour'], true)) · đã xong <strong>{{ $doneClips }}/{{ count($clipState['clips'] ?? []) }}</strong> cảnh · chi phí ≈ ${{ number_format($clipState['cost_usd'] ?? 0, 2) }} / ước tính ${{ number_format($clipState['estimate_usd'] ?? 0, 2) }}@endif
         </div></div>
 @elseif($video->status === 'publishing')
     <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
 @elseif($video->status === 'published')
     <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->format('d/m/Y H:i') }}.
         @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@else <span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@endif</div>
+@elseif($video->status === 'scheduled')
+    <div class="alert alert-info" role="status">⏰ Đã duyệt. Quản lý Fanpage sẽ tự đăng lên <strong>{{ $video->socialAccount?->name }}</strong> lúc <strong>{{ $video->scheduled_at?->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</strong> (giờ Việt Nam).</div>
 @elseif($video->status === 'pending_approval')
     <div class="alert alert-ai">⚠️ Video và caption do AI tạo, <strong>chưa được duyệt</strong>. Hãy xem kỹ nội dung, số liệu và hình ảnh trước khi duyệt đăng.</div>
 @elseif($video->status === 'changes_requested')
@@ -89,7 +91,7 @@
             @php $clips = collect($video->video_clips['clips'] ?? [])->where('status', 'done')->values(); @endphp
             @if($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
-                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">Gemini · {{ $video->video_clips['resolution'] ?? '' }} · chi phí ước tính ${{ number_format((float) $video->video_cost_usd, 2) }}</p>@endif
+                @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'zhipu' => 'Zhipu CogVideoX', 'magichour' => 'Magic Hour', 'manual' => 'Clip tự làm'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
             @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())
                 <div class="player" style="{{ $playerStyle }}"><video id="clipPlayer" src="{{ $clips[0]['url'] }}" controls playsinline preload="metadata" data-clips='@json($clips->pluck('url'))'></video></div>
                 <p class="small muted" style="margin-top:8px">Phát lần lượt {{ $clips->count() }} cảnh (<span id="clipNo">1</span>/{{ $clips->count() }}) ·
@@ -116,6 +118,7 @@
                 </p>
             @endif
         </div>
+        @if($video->status === 'published')@include('partials.post_metrics', ['video' => $video])@endif
         <div class="card">
             <h2>Bài đăng fanpage</h2>
             <div class="fb-post">
@@ -135,6 +138,15 @@
             <p class="small muted">{{ count($scenes) }} cảnh · tổng {{ $fmt($total) }}
                 @if(abs($total - $video->duration_seconds) > 15) · <span style="color:var(--warning)">lệch so với yêu cầu {{ $fmt($video->duration_seconds) }}</span>@endif
                 @if($s['music']) · 🎵 {{ $s['music'] }}@endif</p>
+            @php
+                $brandText = collect($scenes)->flatMap(fn ($sc) => [$sc['voiceover'] ?? '', $sc['on_screen_text'] ?? ''])
+                    ->push($s['call_to_action'] ?? '', $video->caption ?? '', implode(' ', $video->hashtags ?? []))->implode("\n");
+                $brandIssues = \App\Support\BrandKit::check($video->organization_id, $brandText);
+            @endphp
+            @if($brandIssues)
+                <div class="alert alert-warning brand-alert"><strong>🏷️ Kiểm tra theo hồ sơ thương hiệu</strong> <a class="small" href="{{ route('brand.index') }}">(xem hồ sơ)</a>
+                    @include('partials.brand_issues', ['issues' => $brandIssues])</div>
+            @endif
             @if($s['notes'])
                 <div class="alert alert-ai"><strong>Biên kịch lưu ý người duyệt:</strong>
                     <ul class="clean">@foreach($s['notes'] as $n)<li>{{ $n }}</li>@endforeach</ul></div>
@@ -172,6 +184,64 @@
         @endif
     </div>
 </div>
+@if($canProduce && $video->canRender())
+    @php
+        $ownState = $video->video_clips;
+        $ownSame = is_array($ownState) && ($ownState['version'] ?? null) === $video->script_version && count($ownState['clips'] ?? []) === count($scenes);
+        $ownClips = $ownSame ? $ownState['clips'] : [];
+        $ownDone = collect($ownClips)->where('status', 'done')->count();
+    @endphp
+    <div class="card" id="own-clips">
+        <h2>🎞️ Tự làm clip cho từng cảnh (miễn phí)</h2>
+        <p class="small muted">Không muốn tốn phí AI? Copy prompt của từng cảnh sang <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer">Google Flow ↗</a>, CapCut, Canva…
+            hoặc tự quay bằng điện thoại, rồi upload clip vào đúng cảnh. Đủ clip thì bấm <strong>Ghép &amp; gửi duyệt</strong>: app chuẩn hóa về 1280×720 và ghép thành 1 video.
+            Clip mới được lưu vào <a href="{{ route('media.index', ['kind' => 'video']) }}">Thư viện file</a>.</p>
+        <p class="small"><strong>{{ $ownDone }}/{{ count($scenes) }}</strong> cảnh đã có clip.</p>
+        @foreach($scenes as $i => $sc)
+            @php $oc = $ownClips[$i] ?? null; $done = ($oc['status'] ?? '') === 'done'; @endphp
+            <div class="clip-row">
+                <div><strong>#{{ $i + 1 }}</strong><div class="small muted">{{ $sc['duration_seconds'] }}s</div></div>
+                <div>
+                    <div class="small">{{ $sc['visual'] }}</div>
+                    <div class="clip-prompt" id="prompt-{{ $i }}">{{ $sc['video_prompt'] }}</div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy="prompt-{{ $i }}">📋 Copy prompt</button>
+                    @if($done)<span class="clip-done small">✓ Đã có clip{{ ($oc['source'] ?? '') === 'upload' ? ' tự làm' : ' AI' }} · {{ $oc['seconds'] }}s</span>@endif
+                    @if($done)<div class="clip-preview" style="margin-top:8px;max-width:320px"><video src="{{ $oc['url'] }}" controls preload="metadata" playsinline></video></div>@endif
+                </div>
+                <div class="clip-forms">
+                    <form method="POST" action="{{ route('studio.clips.upload', [$video, $i + 1]) }}" enctype="multipart/form-data">
+                        @csrf
+                        <label class="small" for="clip-{{ $i }}">{{ $done ? 'Thay bằng file khác' : 'Upload clip' }} (MP4/MOV/WEBM ≤ {{ round(config('media.max_kb.video') / 1024) }} MB)</label>
+                        <input id="clip-{{ $i }}" type="file" name="clip" accept="video/mp4,video/quicktime,video/webm,.m4v" required>
+                        <button class="btn btn-sm">⬆️ Gắn vào cảnh {{ $i + 1 }}</button>
+                    </form>
+                    @if($videoAssets->isNotEmpty())
+                    <form method="POST" action="{{ route('studio.clips.upload', [$video, $i + 1]) }}">
+                        @csrf
+                        <label class="small" for="lib-{{ $i }}">…hoặc chọn từ thư viện</label>
+                        <select id="lib-{{ $i }}" name="media_id" required><option value="">— chọn video —</option>
+                            @foreach($videoAssets as $va)<option value="{{ $va->id }}">{{ \Illuminate\Support\Str::limit($va->title ?: $va->original_name, 40) }}{{ $va->duration ? ' · '.round($va->duration).'s' : '' }}</option>@endforeach</select>
+                        <button class="btn btn-secondary btn-sm">Dùng video này</button>
+                    </form>
+                    @endif
+                </div>
+            </div>
+        @endforeach
+        <form method="POST" action="{{ route('studio.clips.finish', $video) }}" style="margin-top:12px">@csrf
+            <button class="btn" @disabled($ownDone < count($scenes))>🎬 Ghép &amp; gửi duyệt</button>
+            @if($ownDone < count($scenes))<span class="small muted">Cần đủ clip cho {{ count($scenes) }} cảnh.</span>@endif
+        </form>
+        @error('clip')<div class="error">{{ $message }}</div>@enderror
+        @error('media_id')<div class="error">{{ $message }}</div>@enderror
+    </div>
+    <script>document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+        const t = document.getElementById(b.dataset.copy).textContent.trim();
+        try { await navigator.clipboard.writeText(t); b.textContent = '✓ Đã copy'; } catch { b.textContent = 'Không copy được — hãy bôi đen để copy'; }
+        setTimeout(() => { b.textContent = '📋 Copy prompt'; }, 2000);
+    }));</script>
+@endif
+@elseif($video->status === 'published')
+    @include('partials.post_metrics', ['video' => $video])
 @elseif($video->status === 'failed')
     <div class="card"><p>Chưa có kịch bản.</p>
         @if($canProduce)
@@ -185,6 +255,33 @@
 <div class="grid grid-2">
     <div class="card">
         <h2>Phê duyệt đăng fanpage</h2>
+        @php
+            $tz = 'Asia/Ho_Chi_Minh';
+            $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($video->status, ['publishing', 'published', 'rejected'], true);
+        @endphp
+        <div class="schedule-box">
+            <p class="small"><strong>⏰ Giờ đăng:</strong>
+                @if($video->scheduled_at) {{ $video->scheduled_at->setTimezone($tz)->format('H:i d/m/Y') }} (giờ Việt Nam)
+                @else <span class="muted">đăng ngay khi được duyệt</span>@endif</p>
+            @if($canSchedule)
+                <form method="POST" action="{{ route('studio.schedule', $video) }}" class="actions" style="align-items:flex-end">
+                    @csrf
+                    <div class="field" style="margin:0"><label for="scheduled_at" class="small">Hẹn giờ đăng</label>
+                        <input type="datetime-local" id="scheduled_at" name="scheduled_at" required
+                               value="{{ $video->scheduled_at?->setTimezone($tz)->format('Y-m-d\TH:i') }}" min="{{ now($tz)->format('Y-m-d\TH:i') }}"></div>
+                    <button class="btn btn-secondary btn-sm" name="action" value="set">{{ $video->scheduled_at ? 'Đổi giờ' : 'Hẹn giờ' }}</button>
+                </form>
+                <div class="actions" style="margin-top:6px">
+                    @if($video->status === 'scheduled')
+                        <form method="POST" action="{{ route('studio.schedule', $video) }}">@csrf
+                            <button class="btn btn-sm" name="action" value="now" onclick="return confirm('Đăng video lên fanpage ngay bây giờ?')">📘 Đăng ngay</button></form>
+                    @elseif($video->scheduled_at)
+                        <form method="POST" action="{{ route('studio.schedule', $video) }}">@csrf
+                            <button class="btn btn-secondary btn-sm" name="action" value="clear">Bỏ hẹn giờ</button></form>
+                    @endif
+                </div>
+            @endif
+        </div>
         @if($approval)
             <p>Trạng thái: @include('partials.status', ['value' => $approval->status, 'label' => $approval->statusLabel()])
                 @if($approval->decider) · {{ $approval->decider->name }} lúc {{ $approval->decided_at?->format('d/m/Y H:i') }}@endif</p>
@@ -195,7 +292,11 @@
                     <div class="field"><label for="comment">Nhận xét (bắt buộc khi từ chối hoặc yêu cầu chỉnh sửa)</label>
                         <textarea id="comment" name="comment"></textarea></div>
                     <div class="actions">
-                        <button class="btn btn-success" name="action" value="approve" onclick="return confirm('Duyệt và đăng video này lên fanpage {{ $video->socialAccount?->name }}?')">✓ Duyệt &amp; đăng fanpage</button>
+                        <button class="btn btn-success" name="action" value="approve" @if($video->scheduled_at && $video->scheduled_at->isFuture())
+                            onclick="return confirm('Duyệt video này? Video sẽ tự đăng lên fanpage {{ $video->socialAccount?->name }} lúc {{ $video->scheduled_at->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}.')">✓ Duyệt &amp; hẹn giờ đăng</button>
+                        @else
+                            onclick="return confirm('Duyệt và đăng video này lên fanpage {{ $video->socialAccount?->name }}?')">✓ Duyệt &amp; đăng fanpage</button>
+                        @endif
                         <button class="btn btn-secondary" name="action" value="request_changes">↺ Yêu cầu chỉnh sửa</button>
                         <button class="btn btn-danger" name="action" value="reject" onclick="return confirm('Từ chối video này?')">✕ Từ chối</button>
                         <button class="btn btn-secondary" name="action" value="comment">Gửi nhận xét</button>

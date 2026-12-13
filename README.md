@@ -27,12 +27,15 @@ php artisan key:generate
 php artisan migrate --seed
 ```
 
-Chạy ứng dụng (2 terminal):
+Chạy ứng dụng (3 terminal):
 
 ```bash
 php artisan serve          # http://127.0.0.1:8000
 php artisan queue:work     # bắt buộc: AI Manager chạy nền qua queue
+php artisan schedule:work  # bắt buộc nếu dùng hẹn giờ đăng + nhắc việc quá hạn
 ```
+
+Trên server thay `schedule:work` bằng cron mỗi phút: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`.
 
 ### Tài khoản mẫu (mật khẩu: `password`)
 
@@ -147,3 +150,41 @@ Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. 
 6. Nếu lỗi giữa chừng, bấm **Làm lại phim** để làm tiếp từ cảnh bị lỗi. Các cảnh đã xong sẽ không bị tạo lại nên không tốn thêm tiền.
 7. Video vẫn phải được duyệt rồi mới đăng lên fanpage.
 8. Khi đăng lên fanpage thật, app **upload trực tiếp file** lên `graph-video.facebook.com`, nên đăng được ngay cả khi app chạy ở localhost. File tối đa 1 GB. Video nằm ở URL công khai bên ngoài thì vẫn gửi bằng `file_url`.
+
+## Làm phim AI bằng Magic Hour (credit miễn phí, đăng ký được từ Việt Nam)
+
+1. Đăng ký bằng email tại [magichour.ai/developer](https://magichour.ai/developer) (không cần thẻ), tạo API key.
+2. Dán vào `.env`: `MAGICHOUR_API_KEY=...`, đổi `VIDEO_PROVIDER=magichour`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
+3. Gói Free chỉ dùng `ltx-2.5`, `minimax-h3` hoặc `wan-2.2` ở **480p**. Giá 24 credit/giây, nên video **10 giây = 240 credit**. Số credit được tặng xem trong tài khoản Magic Hour.
+4. `MAGICHOUR_VIDEO_MAX_CREDITS` (mặc định 600) chặn video tốn quá nhiều credit. Nếu hết credit, app báo rõ còn bao nhiêu credit và cần bao nhiêu. Yêu cầu bị từ chối thì không bị trừ credit.
+5. Mỗi cảnh gửi kèm `Idempotency-Key`, nên gửi lại sau lỗi mạng không bị trừ credit hai lần. Cảnh lỗi được Magic Hour hoàn credit.
+6. ltx-2.5 có âm thanh; app nhờ mô hình đọc lời thoại tiếng Việt, nhưng chất lượng giọng không bằng Gemini.
+
+## Làm phim AI miễn phí bằng Zhipu CogVideoX-Flash (để thử)
+
+Mô hình `cogvideox-flash` của Zhipu AI cho tạo video miễn phí qua API. Chất lượng thấp hơn Gemini, mỗi cảnh chỉ khoảng 5–6 giây và **không có giọng đọc**.
+
+1. Đăng ký tại [open.bigmodel.cn](https://open.bigmodel.cn) (bản quốc tế: [z.ai](https://z.ai), khi đó đặt `ZHIPU_BASE_URL=https://api.z.ai/api/paas/v4`), tạo API key.
+2. Dán vào `.env`: `ZHIPU_API_KEY=...`, đổi `VIDEO_PROVIDER=zhipu`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
+3. Để thử nhanh, tạo video **10 giây** (kịch bản chỉ 1 cảnh). Video dài hơn được làm theo từng cảnh rồi ghép bằng ffmpeg giống Gemini.
+4. Nếu gói miễn phí báo quá tải (429), app tự chờ rồi gửi lại. Cảnh bị bộ lọc nội dung chặn thì sửa `video_prompt` của cảnh và bấm **Làm lại phim**.
+5. Video miễn phí thường chỉ được dùng thử, không dùng cho mục đích thương mại. Đọc điều khoản của Zhipu trước khi đăng lên fanpage thật.
+
+## Thông báo, lịch nội dung, hẹn giờ đăng, ngân sách AI
+
+- **Thông báo (🔔 trên thanh trên cùng)**: báo khi có việc cần duyệt, khi được duyệt / bị từ chối / yêu cầu sửa, khi phim làm xong hoặc lỗi, khi video đã đăng hoặc đăng lỗi, khi được giao nhiệm vụ, khi Agent nộp kết quả, khi nhiệm vụ quá hạn (8:00 mỗi sáng, `NOTIFY_OVERDUE_AT`) và khi ngân sách AI chạm ngưỡng. Muốn gửi kèm email: đặt `NOTIFY_MAIL=true` và cấu hình `MAIL_*` trong `.env`.
+- **Lịch nội dung (`/calendar`)**: lịch tháng gồm ngày lễ Việt Nam (âm + dương lịch), video hẹn giờ / đã đăng, deadline nhiệm vụ, ngày chạy chiến dịch. Cột phải gợi ý các dịp lễ sắp tới kèm nút **Lập kế hoạch với AI** (điền sẵn mục tiêu và hạn chót).
+- **Hẹn giờ đăng**: chọn giờ (giờ Việt Nam) khi tạo video hoặc trên trang video. Duyệt xong video chuyển sang **Đã duyệt · hẹn giờ đăng** và lệnh `studio:publish-scheduled` (chạy mỗi phút) sẽ đăng đúng giờ. Có nút **Đăng ngay**. Video vẫn bắt buộc phải được duyệt.
+- **Ngân sách AI theo tháng**: tính chung chi phí viết chữ + làm video. Admin chỉnh ở **Token & chi phí → Ngân sách AI** (để trống = dùng `AI_MONTHLY_BUDGET_USD`, 0 = không giới hạn). Cảnh báo Admin/Manager khi đạt ngưỡng (mặc định 80%) và khi hết; hết ngân sách thì chặn lập kế hoạch, viết kịch bản và làm phim mới (kể cả dừng giữa chừng khi đang làm phim Gemini).
+
+## Hướng dẫn sử dụng & người dùng mới
+
+- **Hướng dẫn sử dụng (`/help`)**: nút **❓ Hướng dẫn** ở thanh trên cùng và cuối menu trái. Nội dung chia theo tính năng và **chỉ hiện chương đúng với vai trò** của người xem, có ô tìm kiếm (gõ không dấu cũng được), bảng vai trò & quyền và câu hỏi thường gặp. Nội dung soạn trong `app/Support/UserGuide.php`.
+- **Tour giới thiệu**: tự mở ở Dashboard lần đầu đăng nhập, chỉ vào từng khu vực (bỏ các bước người đó không có quyền). Bấm *Bỏ qua* / *Xong* hoặc phím Esc thì không tự mở lại; xem lại bằng **▶ Xem lại tour** (`/?tour=1`).
+- **Bắt đầu nhanh** trên Dashboard: danh sách việc nên thử trong ngày đầu theo vai trò, **tự đánh dấu** dựa trên việc thật (đã tạo video, đã lập kế hoạch, đã duyệt, đã mở lịch…). Có nút *Ẩn*; bật lại trong trang Hướng dẫn.
+
+## Thương hiệu, hiệu quả bài đăng & KPI chiến dịch
+
+- **🏷️ Thương hiệu (`/brand`)**: hồ sơ thương hiệu (giọng văn, khách hàng mục tiêu, nên/không nên, **từ cấm**, **câu khẳng định đã duyệt**, hashtag, website) và **sản phẩm – giá – ưu đãi** (có hạn ưu đãi). Dữ liệu được gửi kèm **mọi prompt AI** (kế hoạch, kịch bản video, nhiệm vụ Agent) trong thẻ `<brand_data>`. Nội dung AI viết được soát tự động: ⛔ từ cấm, ⚠️ giá / % không có trong hồ sơ — hiện ở trang video và kết quả nhiệm vụ; có ô "Kiểm tra nội dung" cho bài tự viết. Quyền sửa: `brand.manage` (Admin, Manager, Team Leader).
+- **📈 Hiệu quả bài đăng (`/reports/performance`)**: lệnh `metrics:sync` (mỗi giờ) lấy lượt xem, tiếp cận, cảm xúc, bình luận, chia sẻ, thời gian xem TB của video đã đăng trong 60 ngày; lưu lịch sử để vẽ biểu đồ. Fanpage thật cần token có quyền `pages_read_engagement` + `read_insights` (thiếu `read_insights` thì chỉ có cảm xúc/bình luận). Fanpage giả lập dùng số liệu mô phỏng.
+- **🎯 KPI chiến dịch** (trang chiến dịch): KPI tự động (lượt xem, tiếp cận, tương tác, số bài) hoặc nhập tay (khách tiềm năng, đơn hàng, doanh thu, chỉ số khác); so với tiến độ thời gian; tổng chi phí = chi phí quảng cáo nhập tay + chi phí AI (quy đổi `AI_USD_VND_RATE`); chi phí / kết quả (CPM, CPL, CPA) và ROAS; báo 🔔 khi KPI đạt mục tiêu.

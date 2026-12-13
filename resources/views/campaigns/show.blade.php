@@ -45,6 +45,8 @@
     </div>
 </div>
 
+@include('campaigns._kpi', ['campaign' => $campaign, 'perf' => $perf])
+
 <div class="card table-wrap">
     <h2>Nhiệm vụ ({{ $tasks->count() }})</h2>
     @include('tasks._table', ['tasks' => $tasks])

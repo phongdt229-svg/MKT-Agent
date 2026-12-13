@@ -2,7 +2,9 @@
 
 namespace App\Services\Studio\Publishing;
 
+use App\Models\MediaAsset;
 use App\Models\SocialAccount;
+use App\Models\SocialPost;
 use App\Models\VideoProject;
 use App\Services\Ai\ProviderException;
 use Illuminate\Http\Client\ConnectionException;
@@ -55,6 +57,56 @@ class FacebookPublisher implements Publisher
         }
 
         return new PublishResult($id, 'https://www.facebook.com/'.rawurlencode($account->page_id).'/videos/'.rawurlencode($id));
+    }
+
+    /**
+     * Bài chữ: POST /{page}/feed. Bài 1 ảnh: POST /{page}/photos (upload file + message).
+     * Album: upload từng ảnh với published=false rồi POST /{page}/feed kèm attached_media[i].
+     * Ảnh được upload trực tiếp từ thư viện (file riêng tư trên máy chủ), nên chạy được cả ở localhost.
+     */
+    public function publishPost(SocialAccount $account, SocialPost $post): PublishResult
+    {
+        $message = $post->fullMessage();
+        $photos = $post->photos();
+        if ($post->type !== 'text' && $photos->isEmpty()) {
+            throw new ProviderException('Bài đăng ảnh không còn ảnh nào (ảnh có thể đã bị xóa khỏi thư viện).', 'NO_PHOTOS');
+        }
+
+        if ($post->type === 'text') {
+            $id = (string) $this->send(fn () => $this->client($account)->asForm()
+                ->post($this->url($account->page_id.'/feed'), ['message' => $message]))->json('id');
+        } elseif ($photos->count() === 1) {
+            $res = $this->uploadPhoto($account, $photos->first(), ['message' => $message, 'published' => 'true']);
+            $id = (string) ($res->json('post_id') ?: $res->json('id'));
+        } else {
+            $fields = ['message' => $message];
+            foreach ($photos->values() as $i => $photo) {
+                $fbid = (string) $this->uploadPhoto($account, $photo, ['published' => 'false'])->json('id');
+                if ($fbid === '') {
+                    throw new ProviderException('Facebook không trả về mã ảnh khi upload album.', 'INVALID_RESPONSE');
+                }
+                $fields["attached_media[{$i}]"] = json_encode(['media_fbid' => $fbid]);
+            }
+            $id = (string) $this->send(fn () => $this->client($account)->asForm()
+                ->post($this->url($account->page_id.'/feed'), $fields))->json('id');
+        }
+
+        if ($id === '') {
+            throw new ProviderException('Facebook không trả về mã bài đăng.', 'INVALID_RESPONSE');
+        }
+
+        return new PublishResult($id, 'https://www.facebook.com/'.rawurlencode($id));
+    }
+
+    private function uploadPhoto(SocialAccount $account, MediaAsset $photo, array $fields): Response
+    {
+        if (! $photo->exists()) {
+            throw new ProviderException('Không tìm thấy file ảnh "'.$photo->displayName().'" trong thư viện.', 'MEDIA_MISSING');
+        }
+
+        return $this->send(fn () => $this->client($account)->timeout(config('studio.facebook.upload_timeout', 900))
+            ->attach('source', fopen($photo->absolutePath(), 'r'), 'photo.'.(pathinfo($photo->path, PATHINFO_EXTENSION) ?: 'jpg'), ['Content-Type' => $photo->mime])
+            ->post($this->url($account->page_id.'/photos'), $fields));
     }
 
     public function healthCheck(SocialAccount $account): string

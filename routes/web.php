@@ -9,6 +9,14 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\CampaignController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FanpageController;
+use App\Http\Controllers\Web\BrandController;
+use App\Http\Controllers\Web\BudgetController;
+use App\Http\Controllers\Web\CalendarController;
+use App\Http\Controllers\Web\HelpController;
+use App\Http\Controllers\Web\MediaController;
+use App\Http\Controllers\Web\SocialPostController;
+use App\Http\Controllers\Web\NotificationController;
+use App\Http\Controllers\Web\PerformanceController;
 use App\Http\Controllers\Web\OfficeController;
 use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\ReportController;
@@ -22,11 +30,42 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('office', [OfficeController::class, 'index'])->name('office');
     Route::get('office/state', [OfficeController::class, 'state'])->name('office.state');
+
+    // Thông báo nội bộ
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read_all');
+    Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereUuid('id');
+
+    // Hướng dẫn sử dụng + hướng dẫn người mới
+    Route::get('help', [HelpController::class, 'index'])->name('help');
+    Route::post('onboarding/checklist', [HelpController::class, 'checklist'])->name('onboarding.checklist');
+    Route::post('onboarding/tour', [HelpController::class, 'tour'])->name('onboarding.tour');
+
+    // Bộ nhận diện & kho kiến thức thương hiệu (đưa vào mọi prompt AI)
+    Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
+    Route::put('brand', [BrandController::class, 'update'])->name('brand.update');
+    Route::post('brand/check', [BrandController::class, 'check'])->name('brand.check');
+    Route::post('brand/products', [BrandController::class, 'storeProduct'])->name('brand.products.store');
+    Route::put('brand/products/{product}', [BrandController::class, 'updateProduct'])->name('brand.products.update');
+    Route::delete('brand/products/{product}', [BrandController::class, 'destroyProduct'])->name('brand.products.destroy');
+
+    // Hiệu quả nội dung + KPI chiến dịch
+    Route::get('reports/performance', [PerformanceController::class, 'index'])->name('reports.performance');
+    Route::post('studio/{video}/metrics', [PerformanceController::class, 'refresh'])->name('studio.metrics')->middleware('throttle:20,1');
+    Route::post('posts/{post}/metrics', [PerformanceController::class, 'refreshPost'])->name('posts.metrics')->middleware('throttle:20,1');
+    Route::post('campaigns/{campaign}/kpis', [PerformanceController::class, 'storeKpi'])->name('campaigns.kpis.store');
+    Route::put('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'updateKpi'])->name('campaigns.kpis.update');
+    Route::delete('campaigns/{campaign}/kpis/{kpi}', [PerformanceController::class, 'destroyKpi'])->name('campaigns.kpis.destroy');
+    Route::put('campaigns/{campaign}/spend', [PerformanceController::class, 'updateSpend'])->name('campaigns.spend');
+
+    // Lịch nội dung: bài hẹn giờ, bài đã đăng, deadline, chiến dịch, ngày lễ
+    Route::get('calendar', CalendarController::class)->name('calendar');
 
     Route::resource('campaigns', CampaignController::class);
 
@@ -65,6 +104,28 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('studio/{video}/render', [StudioController::class, 'render'])->name('studio.render');
     Route::post('studio/{video}/decision', [StudioController::class, 'decide'])->name('studio.decide');
     Route::post('studio/{video}/retry-publish', [StudioController::class, 'retryPublish'])->name('studio.retry');
+    Route::post('studio/{video}/schedule', [StudioController::class, 'schedule'])->name('studio.schedule');
+    // Clip tự làm (Google Flow, CapCut…): upload từng cảnh rồi ghép & gửi duyệt
+    Route::post('studio/{video}/clips/{scene}', [StudioController::class, 'uploadClip'])->whereNumber('scene')->name('studio.clips.upload');
+    Route::post('studio/{video}/clips-finish', [StudioController::class, 'finishClips'])->name('studio.clips.finish');
+
+    // Bài đăng fanpage dạng chữ / ảnh / album: AI viết caption → duyệt → đăng
+    Route::resource('posts', SocialPostController::class)->except(['edit']);
+    Route::post('posts/{post}/captions', [SocialPostController::class, 'captions'])->name('posts.captions')->middleware('throttle:ai');
+    Route::post('posts/{post}/variant', [SocialPostController::class, 'useVariant'])->name('posts.variant');
+    Route::post('posts/{post}/submit', [SocialPostController::class, 'submit'])->name('posts.submit');
+    Route::post('posts/{post}/decision', [SocialPostController::class, 'decide'])->name('posts.decide');
+    Route::post('posts/{post}/schedule', [SocialPostController::class, 'schedule'])->name('posts.schedule');
+    Route::post('posts/{post}/retry-publish', [SocialPostController::class, 'retryPublish'])->name('posts.retry');
+
+    // Thư viện file (lưu riêng tư) + đính kèm nhiệm vụ
+    Route::get('media', [MediaController::class, 'index'])->name('media.index');
+    Route::post('media', [MediaController::class, 'store'])->name('media.store')->middleware('throttle:30,1');
+    Route::get('media/picker', [MediaController::class, 'picker'])->name('media.picker');
+    Route::get('media/{media}/file', [MediaController::class, 'file'])->name('media.file');
+    Route::patch('media/{media}', [MediaController::class, 'update'])->name('media.update');
+    Route::delete('media/{media}', [MediaController::class, 'destroy'])->name('media.destroy');
+    Route::post('tasks/{task}/attachments', [MediaController::class, 'attachToTask'])->name('tasks.attachments')->middleware('throttle:30,1');
 
     Route::resource('fanpages', FanpageController::class)->except(['show', 'destroy'])->parameters(['fanpages' => 'fanpage']);
     Route::post('fanpages/{fanpage}/test', [FanpageController::class, 'test'])->name('fanpages.test')->middleware('throttle:ai');
@@ -80,4 +141,5 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
     Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
+    Route::put('admin/budget', [BudgetController::class, 'update'])->name('admin.budget');
 });

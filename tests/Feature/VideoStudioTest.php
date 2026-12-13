@@ -221,6 +221,18 @@ class VideoStudioTest extends TestCase
         $this->actingAs($this->users['admin'])->get('/fanpages')->assertOk()->assertDontSee('EAAB-token-abcd');
     }
 
+    public function test_script_is_fitted_to_chosen_duration(): void
+    {
+        // Mock viết kịch bản 120s; chọn 30s thì chỉ giữ 3 cảnh (cảnh đầu + cảnh kết) tổng đúng 30s
+        $video = $this->createVideo(['duration_seconds' => 30, 'auto_render' => '0']);
+        $this->assertSame(30, ScriptNormalizer::totalDuration($video->script));
+        $this->assertCount(3, $video->script['scenes']);
+        $this->assertStringContainsString('Free trial', $video->script['scenes'][2]['video_prompt']); // giữ cảnh kêu gọi hành động
+
+        $fitted = ScriptNormalizer::fitDuration(['scenes' => [['duration_seconds' => 10], ['duration_seconds' => 12]]], 30);
+        $this->assertSame([10, 12], array_column($fitted['scenes'], 'duration_seconds')); // viết thiếu: giữ nguyên
+    }
+
     public function test_pages_render(): void
     {
         $video = $this->createVideo();

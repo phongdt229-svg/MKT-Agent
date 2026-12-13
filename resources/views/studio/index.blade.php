@@ -50,6 +50,9 @@
                 </select>
                 @if($fanpages->isEmpty())<div class="hint">Chưa có fanpage. @can('providers.manage')<a href="{{ route('fanpages.create') }}">Thêm fanpage</a>@endcan</div>@endif
             </div>
+            <div class="field"><label for="scheduled_at">Hẹn giờ đăng (giờ Việt Nam)</label>
+                <input type="datetime-local" id="scheduled_at" name="scheduled_at" value="{{ old('scheduled_at') }}" min="{{ now('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i') }}">
+                <div class="hint">Để trống = đăng ngay khi được duyệt. Có giờ hẹn = duyệt xong sẽ tự đăng đúng giờ.</div></div>
             <div class="field"><label class="checkbox"><input type="checkbox" name="auto_render" value="1" @checked(old('auto_render', true))> Tự làm phim ngay khi có kịch bản</label></div>
             <button class="btn" style="width:100%">✍️ Giao Biên kịch AI viết kịch bản</button>
             <p class="small muted">Video chỉ được đăng lên fanpage sau khi người có quyền phê duyệt bấm duyệt.</p>

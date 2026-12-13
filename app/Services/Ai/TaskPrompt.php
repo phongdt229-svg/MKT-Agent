@@ -41,6 +41,9 @@ TXT;
             'Ngày hiện tại: '.now()->toDateString(),
             "Mã Agent: {$agent->code}. Năng lực: ".implode(', ', $agent->capabilities ?? []),
         ];
+        if ($brand = \App\Support\BrandKit::context($task->organization_id)) {
+            $parts[] = $brand;
+        }
 
         $campaign = $task->campaign_id ? Campaign::withoutGlobalScopes()->find($task->campaign_id) : null;
         if ($campaign) {

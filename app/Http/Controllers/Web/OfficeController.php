@@ -10,6 +10,7 @@ use App\Models\Approval;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\VideoProject;
+use App\Support\OfficeTheme;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -28,9 +29,15 @@ class OfficeController extends Controller
         'offline' => 'Đã tắt',
     ];
 
-    public function index()
+    public function index(Request $request)
     {
-        return view('office.index', ['labels' => self::STATUS_LABELS]);
+        $preview = $request->query('theme');
+
+        return view('office.index', [
+            'labels' => self::STATUS_LABELS,
+            'theme' => OfficeTheme::resolve(now('Asia/Ho_Chi_Minh'), is_string($preview) ? $preview : null),
+            'themeOptions' => OfficeTheme::options(),
+        ]);
     }
 
     public function state(Request $request)

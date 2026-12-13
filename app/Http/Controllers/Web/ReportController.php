@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Support\AiBudget;
 use App\Http\Controllers\Controller;
 use App\Support\UsageReport;
 use Carbon\CarbonImmutable;
@@ -32,6 +33,8 @@ class ReportController extends Controller
             'report' => UsageReport::range($from, $to, $this->group($request, $from, $to)),
             'preset' => $preset,
             'rate' => (float) config('ai.usd_vnd_rate'),
+            'budget' => AiBudget::status($request->user()->organization_id),
+            'org' => $request->user()->organization,
         ]);
     }
 

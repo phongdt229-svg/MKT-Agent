@@ -53,6 +53,83 @@ class FeatureDemoSeeder extends Seeder
         $this->videoUsageHistory();
         $this->taskActivity();
         $this->auditLog();
+        $this->brand();
+        $this->marketing();
+    }
+
+    /** KPI chiến dịch + lịch sử số liệu (mô phỏng) cho các video đã đăng lên fanpage giả lập. */
+    private function marketing(): void
+    {
+        $kpis = [
+            'Tết 2027 – Quà Tết doanh nghiệp' => [4500000, [
+                ['views', null, 20000, null], ['engagements', null, 1500, null],
+                ['leads', null, 150, 64], ['orders', null, 40, 17], ['revenue', null, 300000000, 118500000],
+            ]],
+            'Ra mắt ứng dụng bán hàng ShopNhanh' => [2000000, [
+                ['views', null, 30000, null], ['reach', null, 50000, null],
+                ['leads', null, 500, 120], ['custom', 'Lượt cài ứng dụng', 1000, 230],
+            ]],
+        ];
+        foreach ($kpis as $name => [$spend, $rows]) {
+            $campaign = Campaign::withoutGlobalScopes()->where('organization_id', $this->org->id)->where('name', $name)->first();
+            if (! $campaign) {
+                continue;
+            }
+            $campaign->forceFill(['ad_spend' => $spend])->save();
+            foreach ($rows as [$metric, $label, $target, $actual]) {
+                \App\Models\CampaignKpi::withoutGlobalScopes()->updateOrCreate(
+                    ['campaign_id' => $campaign->id, 'metric' => $metric, 'label' => $label],
+                    ['organization_id' => $this->org->id, 'target' => $target, 'manual_actual' => $actual, 'updated_by' => $this->u['manager']->id],
+                );
+            }
+        }
+
+        $videos = VideoProject::withoutGlobalScopes()->where('organization_id', $this->org->id)
+            ->where('status', 'published')->where('post_id', 'like', 'mock_%')->get();
+        foreach ($videos as $video) {
+            \App\Models\PostMetric::withoutGlobalScopes()->where('video_project_id', $video->id)->delete();
+            $snap = null;
+            for ($t = $video->published_at->copy(); $t->lte(now()); $t->addHours(6)) {
+                $snap = \App\Services\Marketing\MockMetricsFetcher::at($video, $t);
+                \App\Models\PostMetric::withoutGlobalScopes()->create($snap + [
+                    'organization_id' => $this->org->id, 'video_project_id' => $video->id, 'campaign_id' => $video->campaign_id,
+                    'captured_at' => $t->copy(), 'source' => 'mock',
+                ]);
+            }
+            if ($snap) {
+                $video->forceFill(['metrics' => $snap + ['source' => 'mock'], 'metrics_synced_at' => now(), 'metrics_error' => null])->save();
+            }
+        }
+    }
+
+    /** Hồ sơ thương hiệu mẫu cho ShopNhanh (chạy lại không nhân bản). */
+    private function brand(): void
+    {
+        \App\Models\BrandProfile::withoutGlobalScopes()->updateOrCreate(['organization_id' => $this->org->id], [
+            'name' => 'ShopNhanh',
+            'tagline' => 'Bán hàng nhẹ tênh',
+            'description' => 'Ứng dụng quản lý bán hàng online cho chủ shop: gom tin nhắn mọi kênh về một hộp thư, chốt đơn 1 chạm, in phiếu giao hàng và báo cáo doanh thu tự động.',
+            'voice' => 'Thân thiện, gần gũi, xưng "mình – bạn". Câu ngắn, dễ hiểu, emoji vừa phải. Tập trung vào lợi ích tiết kiệm thời gian.',
+            'audience' => 'Chủ shop online 25–40 tuổi bán trên Facebook, Zalo, Shopee; bận rộn, ít thời gian, ngại công nghệ phức tạp.',
+            'dos' => ['Luôn kèm lời kêu gọi dùng thử miễn phí', 'Nói về thời gian tiết kiệm được mỗi ngày', 'Dùng ví dụ đời thường của chủ shop'],
+            'donts' => ['Không chê hay so sánh trực tiếp với đối thủ', 'Không hứa tăng doanh thu cụ thể', 'Không dùng thuật ngữ kỹ thuật khó hiểu'],
+            'banned_words' => ['rẻ nhất', 'số 1 Việt Nam', 'cam kết 100%', 'đảm bảo giàu'],
+            'approved_claims' => ['Hơn 5.000 shop đang dùng ShopNhanh', 'Dùng thử miễn phí 14 ngày, không cần thẻ', 'Hỗ trợ 24/7 qua inbox fanpage'],
+            'hashtags' => ['#ShopNhanh', '#BanHangNheTenh'],
+            'website' => 'https://shopnhanh.example.com',
+            'contact' => 'Hotline 1900 1234 · inbox fanpage ShopNhanh',
+            'updated_by' => $this->u['manager']->id,
+        ]);
+        foreach ([
+            ['Gói Cơ bản', 'Hộp thư gom tin nhắn, chốt đơn 1 chạm, 1 cửa hàng.', 199000, '/tháng', 'Giảm 20% tháng đầu', now()->addDays(25)],
+            ['Gói Chuyên nghiệp', 'Thêm in phiếu giao hàng, báo cáo doanh thu, 3 cửa hàng, 5 nhân viên.', 399000, '/tháng', null, null],
+            ['Gói Doanh nghiệp', 'Không giới hạn cửa hàng, API kết nối, hỗ trợ riêng.', 990000, '/tháng', null, null],
+        ] as [$name, $desc, $price, $note, $promo, $until]) {
+            \App\Models\BrandProduct::withoutGlobalScopes()->updateOrCreate(
+                ['organization_id' => $this->org->id, 'name' => $name],
+                ['description' => $desc, 'price' => $price, 'price_note' => $note, 'promo' => $promo, 'promo_until' => $until?->toDateString(), 'is_active' => true, 'url' => 'https://shopnhanh.example.com/bang-gia'],
+            );
+        }
     }
 
     private function users(): void

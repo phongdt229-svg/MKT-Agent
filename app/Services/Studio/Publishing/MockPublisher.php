@@ -3,6 +3,7 @@
 namespace App\Services\Studio\Publishing;
 
 use App\Models\SocialAccount;
+use App\Models\SocialPost;
 use App\Models\VideoProject;
 use Illuminate\Support\Str;
 
@@ -10,6 +11,11 @@ use Illuminate\Support\Str;
 class MockPublisher implements Publisher
 {
     public function publish(SocialAccount $account, VideoProject $project): PublishResult
+    {
+        return new PublishResult('mock_'.Str::lower(Str::random(12)), null);
+    }
+
+    public function publishPost(SocialAccount $account, SocialPost $post): PublishResult
     {
         return new PublishResult('mock_'.Str::lower(Str::random(12)), null);
     }

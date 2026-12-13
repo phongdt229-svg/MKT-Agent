@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Support\AiBudget;
 use App\Exceptions\BusinessRuleException;
 use App\Jobs\RunAiPlanJob;
 use App\Models\Agent;
@@ -13,6 +14,7 @@ use App\Models\Campaign;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
+use App\Support\Notifier;
 
 /**
  * AI Manager (PLAN §6): tiếp nhận mục tiêu, tạo kế hoạch đề xuất,
@@ -116,6 +118,9 @@ class AiManagerService
                     'status' => $project->script ? 'script_ready' : 'failed',
                     'last_error' => 'Lần viết kịch bản đã bị hủy.',
                 ]);
+            }
+            if ($post = $run->socialPost) {
+                $post->update(['ai_status' => 'failed', 'last_error' => 'Lần AI viết caption đã bị hủy.']);
             }
         });
         AuditLogger::log('ai_run.cancelled', $run);
@@ -231,6 +236,7 @@ class AiManagerService
         if ($approval && $approval->status === 'changes_requested') {
             $approval->update(['status' => 'pending', 'subject_version' => $version]);
             $approval->events()->create(['action' => 'resubmitted', 'subject_version' => $version]);
+            Notifier::approvalRequested($approval);
 
             return;
         }
@@ -244,6 +250,7 @@ class AiManagerService
             'requested_by' => $plan->requested_by,
         ]);
         $approval->events()->create(['actor_id' => $plan->requested_by, 'action' => 'submitted', 'subject_version' => $version]);
+        Notifier::approvalRequested($approval);
     }
 
     private function addVersion(AiPlan $plan, array $content, string $source, ?AiRun $run, ?User $user, ?string $note = null): AiPlanVersion
@@ -315,11 +322,8 @@ class AiManagerService
             throw new BusinessRuleException('Bạn đã đạt giới hạn số lần chạy AI trong ngày.', 'AI_RUN_LIMIT', 429);
         }
 
-        $spent = (float) AiRun::withoutGlobalScopes()->where('organization_id', $user->organization_id)
-            ->where('created_at', '>=', now()->startOfMonth())->sum('estimated_cost');
-        if ($spent >= config('ai.monthly_budget_usd')) {
-            throw new BusinessRuleException('Tổ chức đã dùng hết ngân sách AI của tháng.', 'AI_BUDGET_EXCEEDED', 429);
-        }
+        // Ngân sách tháng tính chung chi phí viết chữ + làm video
+        AiBudget::assertCanSpend($user->organization_id);
     }
 
     public static function campaignFor(AiPlan $plan): ?Campaign

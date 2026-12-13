@@ -33,7 +33,7 @@
     ], $series);
     $range = ['from' => $report['from']->toDateString(), 'to' => $report['to']->toDateString()];
     $query = request()->only(['preset', 'from', 'to']);
-    $budgetClass = $b['percent'] === null ? '' : ($b['percent'] >= 100 ? 'crit' : ($b['percent'] >= 80 ? 'warn' : ''));
+    $budgetClass = ['exceeded' => 'crit', 'warning' => 'warn'][$budget['level']] ?? '';
 @endphp
 
 <div class="page-head">
@@ -91,19 +91,35 @@
     @endforeach
 </div>
 
-<div class="card">
+<div class="card" id="budget">
     <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">Ngân sách AI viết tháng {{ now()->format('m/Y') }}</h2>
-        <span><strong>{{ $usd($b['spent']) }}</strong> / {{ $usd($b['limit']) }} @if($b['percent'] !== null)<span class="muted">({{ $b['percent'] }}%)</span>@endif</span>
+        <h2 style="margin:0">💰 Ngân sách AI tháng {{ now()->format('m/Y') }} <span class="small muted" style="font-weight:400">(viết chữ + làm video)</span></h2>
+        <span><strong>{{ $usd($budget['spent']) }}</strong> / {{ $budget['limit'] > 0 ? $usd($budget['limit']) : 'không giới hạn' }} @if($budget['percent'] !== null)<span class="muted">({{ $budget['percent'] }}%)</span>@endif</span>
     </div>
-    <div class="meter {{ $budgetClass }}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100, $b['percent'] ?? 0) }}" aria-label="Đã dùng ngân sách tháng">
-        <span style="width: {{ min(100, $b['percent'] ?? 0) }}%"></span></div>
+    <div class="meter {{ $budgetClass }}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100, $budget['percent'] ?? 0) }}" aria-label="Đã dùng ngân sách tháng">
+        <span style="width: {{ min(100, $budget['percent'] ?? 0) }}%"></span></div>
     <p class="small muted">
-        @if($budgetClass === 'crit') ⛔ Đã hết ngân sách: hệ thống sẽ từ chối các lần chạy AI mới đến hết tháng.
-        @elseif($budgetClass === 'warn') ⚠️ Đã dùng trên 80% ngân sách tháng.
-        @else Khi chạm 100%, hệ thống tự chặn các lần chạy AI mới. @endif
-        Giới hạn: {{ config('ai.max_runs_per_user_per_day') }} lần chạy/người/ngày (<code>AI_MONTHLY_BUDGET_USD</code>).
-        <br>🎬 Làm phim tháng này: <strong>{{ $usd($b['video_spent']) }}</strong> ≈ {{ $vnd($b['video_spent']) }} — giới hạn riêng mỗi video ${{ number_format((float) config('studio.video.gemini.max_usd_per_video'), 2) }} (<code>GEMINI_VIDEO_MAX_USD</code>).</p>
+        Viết chữ (kế hoạch, kịch bản, nhiệm vụ): <strong>{{ $usd($budget['text']) }}</strong> · Làm phim: <strong>{{ $usd($budget['video']) }}</strong>
+        @if($budget['remaining'] !== null) · Còn lại: <strong>{{ $usd($budget['remaining']) }}</strong> ≈ {{ $vnd($budget['remaining']) }}@endif
+        <br>
+        @if($budgetClass === 'crit') ⛔ Đã hết ngân sách: mọi yêu cầu AI mới (lập kế hoạch, viết kịch bản, làm phim) đang bị chặn tới khi nâng hạn mức hoặc sang tháng mới.
+        @elseif($budgetClass === 'warn') ⚠️ Đã dùng trên {{ $budget['alert_percent'] }}% ngân sách tháng.
+        @else Hệ thống chặn trước khi làm phim nếu chi phí ước tính vượt phần còn lại, và báo Admin/Manager khi đạt {{ $budget['alert_percent'] }}% và 100%. @endif
+        Giới hạn khác: {{ config('ai.max_runs_per_user_per_day') }} lần chạy/người/ngày · tối đa ${{ number_format((float) config('studio.video.gemini.max_usd_per_video'), 2) }}/video (<code>GEMINI_VIDEO_MAX_USD</code>).</p>
+    @can('users.manage')
+        <form method="POST" action="{{ route('admin.budget') }}" class="inline-form" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:12px">
+            @csrf @method('PUT')
+            <div class="field" style="margin:0"><label for="ai_monthly_budget_usd">Hạn mức / tháng (USD)</label>
+                <input id="ai_monthly_budget_usd" type="number" name="ai_monthly_budget_usd" min="0" step="1" style="width:140px"
+                       value="{{ old('ai_monthly_budget_usd', $org->ai_monthly_budget_usd !== null ? (float) $org->ai_monthly_budget_usd : '') }}" placeholder="{{ (float) config('ai.monthly_budget_usd') }} (mặc định)">
+            </div>
+            <div class="field" style="margin:0"><label for="budget_alert_percent">Cảnh báo khi đạt (%)</label>
+                <input id="budget_alert_percent" type="number" name="budget_alert_percent" min="10" max="99" style="width:110px" value="{{ old('budget_alert_percent', $org->budget_alert_percent ?? 80) }}">
+            </div>
+            <button class="btn btn-sm">Lưu ngân sách</button>
+            <span class="small muted">Để trống = dùng mặc định trong <code>.env</code> (<code>AI_MONTHLY_BUDGET_USD</code>); nhập 0 = không giới hạn.</span>
+        </form>
+    @endcan
 </div>
 
 <div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">

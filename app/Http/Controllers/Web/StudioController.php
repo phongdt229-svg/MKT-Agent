@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\MediaAsset;
+use App\Services\MediaService;
 use App\Models\SocialAccount;
 use App\Models\VideoProject;
 use App\Services\ApprovalService;
@@ -50,10 +52,15 @@ class StudioController extends Controller
             'campaign_id' => ['nullable', 'integer', Rule::exists('campaigns', 'id')->where('organization_id', $org)],
             'social_account_id' => ['nullable', 'integer', Rule::exists('social_accounts', 'id')->where('organization_id', $org)->where('enabled', true)],
             'auto_render' => 'nullable|boolean',
+            'scheduled_at' => 'nullable|date_format:Y-m-d\\TH:i',
         ], [], [
-            'title' => 'tên video', 'brief' => 'nội dung yêu cầu', 'duration_seconds' => 'thời lượng', 'social_account_id' => 'fanpage',
+            'title' => 'tên video', 'brief' => 'nội dung yêu cầu', 'duration_seconds' => 'thời lượng', 'social_account_id' => 'fanpage', 'scheduled_at' => 'giờ đăng',
         ]);
         $data['auto_render'] = $request->boolean('auto_render');
+        $data['scheduled_at'] = self::localTime($data['scheduled_at'] ?? null);
+        if ($data['scheduled_at'] && $data['scheduled_at']->isPast()) {
+            return back()->withInput()->withErrors(['scheduled_at' => 'Giờ đăng phải ở tương lai.']);
+        }
 
         $project = $this->studio->create($request->user(), $data);
 
@@ -69,6 +76,9 @@ class StudioController extends Controller
             'video' => $video,
             'approval' => $video->latestApproval()?->load('events.actor:id,name', 'decider:id,name'),
             'fanpages' => SocialAccount::where('enabled', true)->orderBy('name')->get(),
+            'videoAssets' => $request->user()->hasPermission('studio.produce') && $video->canRender()
+                ? MediaAsset::where('kind', 'video')->latest('id')->limit(50)->get(['id', 'title', 'original_name', 'duration', 'size'])
+                : collect(),
         ]);
     }
 
@@ -128,6 +138,34 @@ class StudioController extends Controller
         return redirect()->route('studio.show', $video)->with('success', $message);
     }
 
+    /** Đặt / đổi / bỏ giờ đăng, hoặc đăng ngay video đã duyệt đang chờ giờ. */
+    public function schedule(Request $request, VideoProject $video)
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('studio.produce') || $user->hasPermission('approvals.decide'), 403);
+        $data = $request->validate([
+            'action' => 'required|in:set,clear,now',
+            'scheduled_at' => 'required_if:action,set|nullable|date_format:Y-m-d\\TH:i',
+        ], [], ['scheduled_at' => 'giờ đăng']);
+
+        $this->studio->schedule($video, $user, $data['action'] === 'set' ? self::localTime($data['scheduled_at']) : null, $data['action'] === 'now');
+        $message = match ($data['action']) {
+            'now' => 'Đang đăng video lên fanpage…',
+            'clear' => 'Đã bỏ hẹn giờ: video sẽ đăng ngay khi được duyệt.',
+            default => 'Đã hẹn giờ đăng lúc '.self::localTime($data['scheduled_at'])->setTimezone(self::TZ)->format('H:i d/m/Y').'.',
+        };
+
+        return redirect()->route('studio.show', $video)->with('success', $message);
+    }
+
+    private const TZ = 'Asia/Ho_Chi_Minh';
+
+    /** Giờ người dùng nhập (giờ Việt Nam, ô datetime-local) → thời điểm lưu DB (UTC). */
+    private static function localTime(?string $value): ?\Carbon\CarbonImmutable
+    {
+        return $value ? \Carbon\CarbonImmutable::createFromFormat('Y-m-d\\TH:i', $value, self::TZ)->utc() : null;
+    }
+
     public function rewrite(Request $request, VideoProject $video)
     {
         abort_unless($request->user()->hasPermission('studio.produce'), 403);
@@ -143,6 +181,36 @@ class StudioController extends Controller
         $this->studio->startRender($video, $request->user());
 
         return redirect()->route('studio.show', $video)->with('success', 'Đạo diễn phim AI đã bắt đầu làm phim.');
+    }
+
+    /** Gắn clip tự làm cho 1 cảnh: upload file mới hoặc chọn video có sẵn trong thư viện. */
+    public function uploadClip(Request $request, VideoProject $video, int $scene)
+    {
+        abort_unless($request->user()->hasPermission('studio.produce'), 403);
+        $org = $request->user()->organization_id;
+        $data = $request->validate([
+            'clip' => ['required_without:media_id', 'nullable', ...MediaService::rules('video')],
+            'media_id' => ['required_without:clip', 'nullable', 'integer', Rule::exists('media_assets', 'id')->where('organization_id', $org)->where('kind', 'video')],
+        ], [
+            'clip.required_without' => 'Hãy chọn file video hoặc một video trong thư viện.',
+            'clip.extensions' => 'Clip phải là video MP4, MOV, WEBM hoặc M4V.',
+            'clip.max' => 'Clip vượt dung lượng tối đa '.round(config('media.max_kb.video') / 1024).' MB.',
+            'clip.uploaded' => 'Tải clip thất bại (có thể vượt giới hạn upload của máy chủ).',
+        ], ['clip' => 'clip', 'media_id' => 'video trong thư viện']);
+
+        $source = $request->hasFile('clip') ? $request->file('clip') : MediaAsset::findOrFail($data['media_id']);
+        $this->studio->attachClip($video, $request->user(), $scene - 1, $source);
+
+        return redirect()->to(route('studio.show', $video).'#own-clips')->with('success', 'Đã gắn clip cho cảnh '.$scene.'.');
+    }
+
+    public function finishClips(Request $request, VideoProject $video)
+    {
+        abort_unless($request->user()->hasPermission('studio.produce'), 403);
+        $video = $this->studio->finishClips($video, $request->user());
+        $note = $video->video_clips['merge_note'] ?? null;
+
+        return redirect()->route('studio.show', $video)->with('success', 'Đã ghép clip và gửi người phê duyệt.'.($note ? ' Lưu ý: '.$note : ''));
     }
 
     public function decide(Request $request, VideoProject $video)

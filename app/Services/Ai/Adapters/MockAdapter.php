@@ -28,6 +28,17 @@ class MockAdapter implements ProviderAdapter
             return $this->respond($request, $this->script($revision));
         }
 
+        if ($request->task === 'post_caption') {
+            preg_match('/"title": ("(?:[^"\\\\]|\\\\.)*")/u', $request->prompt, $title);
+            $topic = isset($title[1]) ? (string) json_decode($title[1]) : 'sản phẩm mới';
+
+            return $this->respond($request, ['variants' => [
+                ['angle' => 'Cảm xúc', 'message' => "✨ {$topic} — điều nhỏ làm ngày của bạn tốt hơn.\n\nChúng mình chuẩn bị điều này với tất cả sự chỉn chu. Bạn đã sẵn sàng thử chưa? 💛\n\n👉 Nhắn tin cho page để được tư vấn nhé!", 'hashtags' => ['#MKTAgent', '#MoiNgayMotNiemVui']],
+                ['angle' => 'Lợi ích cụ thể', 'message' => "📌 3 lý do bạn sẽ thích {$topic}:\n1️⃣ Tiết kiệm thời gian\n2️⃣ Dễ dùng ngay từ lần đầu\n3️⃣ Được hỗ trợ tận tình\n\n👉 Bình luận \"QUAN TÂM\" để nhận thông tin chi tiết.", 'hashtags' => ['#MKTAgent', '#GoiY']],
+                ['angle' => 'Kêu gọi hành động', 'message' => "⏰ Đừng bỏ lỡ {$topic}!\n\nSố lượng có hạn — inbox ngay hôm nay để được ưu tiên.\n(Mock Provider: nội dung mẫu, hãy kiểm tra trước khi đăng)", 'hashtags' => ['#MKTAgent', '#DatNgay']],
+            ]]);
+        }
+
         $plan = [
             'summary' => 'Kế hoạch mẫu (Mock Provider) cho mục tiêu đã nhập.'.($revision ? ' Đã cập nhật theo nhận xét.' : ''),
             'assumptions' => ['Đây là dữ liệu mô phỏng, chưa dùng AI thật.', 'Ngân sách và KPI cần được người dùng xác nhận.'],

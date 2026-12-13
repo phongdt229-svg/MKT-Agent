@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\AiBudget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -27,10 +28,11 @@ class AiRun extends Model
         'video_script_revision' => 'Viết lại kịch bản video',
         'task_execution' => 'Agent thực hiện nhiệm vụ',
         'task_revision' => 'Agent làm lại nhiệm vụ',
+        'post_caption' => 'Viết caption bài đăng',
     ];
 
     protected $fillable = [
-        'uuid', 'organization_id', 'type', 'campaign_id', 'ai_plan_id', 'video_project_id', 'task_id', 'agent_id', 'agent_version',
+        'uuid', 'organization_id', 'type', 'campaign_id', 'ai_plan_id', 'video_project_id', 'social_post_id', 'task_id', 'agent_id', 'agent_version',
         'provider_id', 'model', 'input_summary', 'output', 'status', 'error_code', 'error_message',
         'input_tokens', 'output_tokens', 'estimated_cost', 'currency', 'requested_by',
         'started_at', 'finished_at',
@@ -49,6 +51,12 @@ class AiRun extends Model
     protected static function booted(): void
     {
         static::creating(fn (AiRun $run) => $run->uuid ??= (string) Str::uuid());
+        // Ghi nhận chi phí → kiểm tra ngưỡng cảnh báo ngân sách tháng
+        static::saved(function (AiRun $run) {
+            if ($run->wasChanged('estimated_cost') && (float) $run->estimated_cost > 0) {
+                rescue(fn () => AiBudget::checkAlerts($run->organization_id));
+            }
+        });
     }
 
     public function plan(): BelongsTo
@@ -59,6 +67,11 @@ class AiRun extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    public function socialPost(): BelongsTo
+    {
+        return $this->belongsTo(SocialPost::class);
     }
 
     public function videoProject(): BelongsTo

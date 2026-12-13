@@ -51,6 +51,9 @@ TXT;
             'Ngày hiện tại: '.now()->toDateString(),
             "Danh sách Agent chuyên môn đang hoạt động:\n".$agentLines,
         ];
+        if ($brand = \App\Support\BrandKit::context($plan->organization_id)) {
+            $parts[] = $brand;
+        }
 
         if ($campaign) {
             $parts[] = "Chiến dịch liên quan:\n".json_encode([
@@ -61,6 +64,7 @@ TXT;
                 'budget' => $campaign->budget ? $campaign->budget.' '.$campaign->currency : null,
                 'start_at' => $campaign->start_at?->toDateString(),
                 'end_at' => $campaign->end_at?->toDateString(),
+                'kpi_targets' => $campaign->kpis()->get()->map(fn ($k) => $k->name().': '.\App\Services\Marketing\CampaignPerformance::fmt($k->target))->all() ?: null,
             ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         }
 

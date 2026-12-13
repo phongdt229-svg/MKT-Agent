@@ -4,12 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đăng nhập · {{ config('app.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
 <div class="login-wrap">
     <div class="card login-card">
-        <h1>📣 {{ config('app.name') }}</h1>
+        <h1 class="login-logo">@include('partials.logo', ['size' => 52, 'tagline' => true])<span class="sr-only">{{ config('app.name') }}</span></h1>
         <p class="muted">Đăng nhập để tiếp tục</p>
         @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ url('/login') }}">
