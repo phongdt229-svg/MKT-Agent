@@ -40,7 +40,7 @@
                     <span style="width: {{ min(100, $k['progress'] ?? 0) }}%"></span>
                     @if($perf['pace'] !== null && $k['status'] !== 'achieved')<i style="left: calc({{ $perf['pace'] }}% - 1px)" title="Tiến độ cần đạt"></i>@endif
                 </div>
-                <div class="small muted">{{ $k['auto'] ? 'Tự động từ bài đăng' : 'Nhập tay' }}
+                <div class="small muted">{{ $k['model']->metric === 'link_clicks' ? 'Tự động từ link theo dõi' : ($k['auto'] ? 'Tự động từ bài đăng' : ($k['model']->metric === 'leads' ? 'Nhập tay (kênh khác) + khách từ form' : 'Nhập tay')) }}
                     @if($k['cost_per'] !== null) · {{ $k['cost_label'] }}: <strong>{{ $vnd($k['cost_per']) }}</strong>@endif
                     @if($k['model']->achieved_at) · đạt lúc {{ $k['model']->achieved_at->setTimezone('Asia/Ho_Chi_Minh')->format('d/m/Y') }}@endif</div>
                 @if($canManage)
@@ -49,7 +49,7 @@
                         @csrf @method('PUT')
                         <div class="field"><label class="small">Mục tiêu</label><input name="target" inputmode="decimal" value="{{ $n($k['target']) }}" required></div>
                         @unless($k['auto'])
-                            <div class="field"><label class="small">Số thực tế</label><input name="manual_actual" inputmode="decimal" value="{{ $k['actual'] !== null ? $n($k['actual']) : '' }}" placeholder="Nhập số mới nhất"></div>
+                            <div class="field"><label class="small">Số thực tế</label><input name="manual_actual" inputmode="decimal" value="{{ $k['model']->manual_actual !== null ? $n($k['model']->manual_actual) : '' }}" placeholder="Nhập số mới nhất"></div>
                         @endunless
                         @if($k['model']->metric === 'custom')<input type="hidden" name="label" value="{{ $k['model']->label }}">@endif
                         <button class="btn btn-secondary btn-sm">Lưu</button>

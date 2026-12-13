@@ -31,6 +31,12 @@
             @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('campaigns.manage'))
                 <a href="{{ route('links.index') }}" @class(['active' => request()->routeIs('links.*')])>🔗 Link theo dõi</a>
             @endif
+            @if(auth()->user()->hasPermission('campaigns.manage') || auth()->user()->hasPermission('approvals.decide'))
+                <a href="{{ route('leads.index') }}" @class(['active' => request()->routeIs('leads.*')])>🧲 Khách tiềm năng</a>
+            @endif
+            @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('campaigns.manage'))
+                <a href="{{ route('reports.channels') }}" @class(['active' => request()->routeIs('reports.channels')])>📊 Phân tích kênh</a>
+            @endif
             @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))

@@ -5,6 +5,8 @@ namespace App\Services\Marketing;
 use App\Models\AiRun;
 use App\Models\Campaign;
 use App\Models\CampaignKpi;
+use App\Models\Lead;
+use App\Models\TrackedLink;
 use App\Models\SocialPost;
 use App\Models\User;
 use App\Models\VideoProject;
@@ -37,6 +39,8 @@ class CampaignPerformance
             'shares' => $sum('shares'),
             'clicks' => $sum('clicks'),
         ];
+        $totals['link_clicks'] = (int) TrackedLink::withoutGlobalScopes()->where('campaign_id', $campaign->id)->sum('clicks');
+        $formLeads = Lead::withoutGlobalScopes()->where('campaign_id', $campaign->id)->count();
         $totals['engagements'] = $totals['reactions'] + $totals['comments'] + $totals['shares'];
         $totals['engagement_rate'] = $totals['reach'] ? round($totals['engagements'] / $totals['reach'] * 100, 2) : null;
 
@@ -51,8 +55,11 @@ class CampaignPerformance
         $cost['total'] = $cost['ad_spend'] + $cost['ai_vnd'];
 
         $pace = self::pace($campaign);
-        $kpis = $campaign->kpis()->get()->map(function (CampaignKpi $k) use ($totals, $cost, $pace) {
+        $kpis = $campaign->kpis()->get()->map(function (CampaignKpi $k) use ($totals, $cost, $pace, $formLeads) {
             $actual = $k->isAuto() ? (float) ($totals[$k->metric] ?? 0) : $k->manual_actual;
+            if ($k->metric === 'leads' && $formLeads) {
+                $actual = (float) $actual + $formLeads; // số nhập tay (kênh khác) + khách từ form
+            }
             $progress = $actual !== null && $k->target > 0 ? round($actual / $k->target * 100, 1) : null;
             $meta = CampaignKpi::METRICS[$k->metric] ?? CampaignKpi::METRICS['custom'];
             $status = match (true) {

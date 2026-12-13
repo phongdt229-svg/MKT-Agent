@@ -19,6 +19,7 @@ class CampaignKpi extends Model
         'reach' => ['label' => 'Lượt tiếp cận', 'icon' => '👥', 'auto' => true, 'cost_label' => 'Chi phí / 1.000 tiếp cận (CPM)', 'per' => 1000],
         'engagements' => ['label' => 'Lượt tương tác', 'icon' => '💬', 'auto' => true, 'cost_label' => 'Chi phí / tương tác', 'per' => 1],
         'posts' => ['label' => 'Số bài đã đăng', 'icon' => '📘', 'auto' => true, 'cost_label' => null, 'per' => 1],
+        'link_clicks' => ['label' => 'Lượt bấm link theo dõi', 'icon' => '🔗', 'auto' => true, 'cost_label' => 'Chi phí / lượt bấm (CPC)', 'per' => 1],
         'leads' => ['label' => 'Khách hàng tiềm năng', 'icon' => '🧲', 'auto' => false, 'cost_label' => 'Chi phí / khách tiềm năng (CPL)', 'per' => 1],
         'orders' => ['label' => 'Đơn hàng', 'icon' => '🛒', 'auto' => false, 'cost_label' => 'Chi phí / đơn hàng (CPA)', 'per' => 1],
         'revenue' => ['label' => 'Doanh thu (đ)', 'icon' => '💰', 'auto' => false, 'cost_label' => null, 'per' => 1],

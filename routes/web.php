@@ -28,6 +28,9 @@ use Illuminate\Support\Facades\Route;
 // Công khai: khách bấm link theo dõi không cần đăng nhập
 Route::get('l/{code}', [App\Http\Controllers\Web\TrackedLinkController::class, 'follow'])->name('links.follow')->middleware('throttle:120,1');
 
+Route::get('f/{code}', [App\Http\Controllers\Web\PublicLeadController::class, 'show'])->name('leads.public')->middleware('throttle:60,1');
+Route::post('f/{code}', [App\Http\Controllers\Web\PublicLeadController::class, 'store'])->name('leads.public.store')->middleware('throttle:5,1');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -120,6 +123,12 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('posts/{post}/submit', [SocialPostController::class, 'submit'])->name('posts.submit');
     Route::post('posts/{post}/decision', [SocialPostController::class, 'decide'])->name('posts.decide');
     Route::post('posts/{post}/schedule', [SocialPostController::class, 'schedule'])->name('posts.schedule');
+    Route::get('leads', [App\Http\Controllers\Web\LeadController::class, 'index'])->name('leads.index');
+    Route::put('leads/{lead}', [App\Http\Controllers\Web\LeadController::class, 'update'])->name('leads.update');
+    Route::delete('leads/{lead}', [App\Http\Controllers\Web\LeadController::class, 'destroy'])->name('leads.destroy');
+    Route::post('lead-forms', [App\Http\Controllers\Web\LeadController::class, 'storeForm'])->name('leads.forms.store');
+    Route::post('lead-forms/{form}/toggle', [App\Http\Controllers\Web\LeadController::class, 'toggleForm'])->name('leads.forms.toggle');
+    Route::get('reports/channels', [App\Http\Controllers\Web\LeadController::class, 'channels'])->name('reports.channels');
     Route::get('links', [App\Http\Controllers\Web\TrackedLinkController::class, 'index'])->name('links.index');
     Route::post('links', [App\Http\Controllers\Web\TrackedLinkController::class, 'store'])->name('links.store');
     Route::delete('links/{link}', [App\Http\Controllers\Web\TrackedLinkController::class, 'destroy'])->name('links.destroy');
