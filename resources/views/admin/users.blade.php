@@ -20,6 +20,14 @@
                         <select id="active-{{ $u->id }}" name="is_active"><option value="1" @selected($u->is_active)>Hoạt động</option><option value="0" @selected(! $u->is_active)>Vô hiệu hóa</option></select>
                         <button class="btn btn-secondary btn-sm">Lưu</button>
                     </form>
+                    @if($u->id !== auth()->id())
+                        <form class="inline-form" method="POST" action="{{ route('admin.users.password', $u) }}" autocomplete="off">
+                            @csrf @method('PATCH')
+                            <label class="sr-only" for="pw-{{ $u->id }}">Mật khẩu tạm cho {{ $u->name }}</label>
+                            <input id="pw-{{ $u->id }}" type="password" name="password" required minlength="8" placeholder="Mật khẩu tạm mới" autocomplete="new-password">
+                            <button class="btn btn-secondary btn-sm">Đặt lại mật khẩu</button>
+                        </form>
+                    @endif
                 </td>
             </tr>
         @endforeach

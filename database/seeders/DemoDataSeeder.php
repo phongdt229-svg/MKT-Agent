@@ -47,6 +47,7 @@ class DemoDataSeeder extends Seeder
         $this->videos($campaigns, $fanpages);
         $this->call(FeatureDemoSeeder::class);
         $this->liveDemo($campaigns, $fanpages);
+        $this->call(MarketingDemoSeeder::class);
 
         $this->command?->info('Đã tạo dữ liệu mẫu: '.count($campaigns).' chiến dịch, nhiệm vụ cho Agent và '.VideoProject::withoutGlobalScopes()->count().' video.');
     }

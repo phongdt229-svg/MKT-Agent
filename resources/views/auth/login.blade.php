@@ -12,6 +12,7 @@
     <div class="card login-card">
         <h1 class="login-logo">@include('partials.logo', ['size' => 52, 'tagline' => true])<span class="sr-only">{{ config('app.name') }}</span></h1>
         <p class="muted">Đăng nhập để tiếp tục</p>
+        @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
         @if($errors->any())<div class="alert alert-error" role="alert">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ url('/login') }}">
             @csrf
@@ -26,6 +27,7 @@
             <div class="field"><label class="checkbox"><input type="checkbox" name="remember" value="1"> Ghi nhớ đăng nhập</label></div>
             <button class="btn" style="width:100%">Đăng nhập</button>
         </form>
+        <p class="small"><a href="{{ route('password.request') }}">Quên mật khẩu?</a></p>
     </div>
 </div>
 </body>

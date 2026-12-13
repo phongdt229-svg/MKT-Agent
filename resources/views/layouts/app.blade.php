@@ -91,6 +91,7 @@
             <a href="{{ route('calendar') }}" class="btn btn-secondary btn-sm" title="Lịch nội dung" data-tour="calendar">📅 Lịch</a>
             <a href="{{ route('help') }}" class="btn btn-secondary btn-sm" title="Hướng dẫn sử dụng" data-tour="help">❓ Hướng dẫn</a>
             <span>{{ auth()->user()->name }} <span class="badge">{{ auth()->user()->roleLabel() }}</span></span>
+            <a href="{{ route('password.change') }}" class="btn btn-secondary btn-sm">🔑 Đổi mật khẩu</a>
             <form method="POST" action="{{ route('logout') }}">@csrf <button class="btn btn-secondary btn-sm">Đăng xuất</button></form>
         </header>
         <main class="content">

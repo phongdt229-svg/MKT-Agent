@@ -118,6 +118,19 @@ Menu **🎬 Sản xuất video**. Mỗi video đi qua 4 khâu, mỗi khâu do m�
 
 Fanpage quản lý ở menu **📘 Fanpage**: chế độ *Giả lập* (mặc định) hoặc *Đăng thật* qua Facebook Graph API (cần Page Access Token có quyền `pages_manage_posts`; token được mã hóa). Đăng thật yêu cầu video là file thật, nên chỉ dùng được khi đã cấu hình dịch vụ làm phim thật.
 
+## Đăng tay, link theo dõi, khách tiềm năng
+
+- **Đăng tay**: fanpage chế độ *Đăng tay* — bài được duyệt sẽ chờ bạn tự đăng trên Facebook, xác nhận link bài rồi nhập số liệu.
+- **🔗 Link theo dõi** (`/links`): link ngắn `/l/{mã}` gắn UTM, đếm lượt bấm, bỏ qua bot.
+- **🧲 Khách tiềm năng** (`/leads`): form công khai `/f/{mã}` (chống bot bằng ô ẩn, giới hạn tần suất), trạng thái chăm sóc, thông báo cho quản lý.
+- **📊 Phân tích kênh** (`/reports/channels`): lượt bấm, khách và số chốt theo nguồn / chiến dịch.
+
+Link và form chỉ dùng được với khách bên ngoài khi app chạy ở địa chỉ công khai.
+
+## Mật khẩu
+
+Người dùng tự đổi ở `/account/password`; Admin đặt mật khẩu tạm ở **Người dùng**. "Quên mật khẩu" gửi email nên cần cấu hình `MAIL_*` (mailer `log` không gửi được) và `APP_URL` đúng địa chỉ thật.
+
 ## DB local đầy đủ dữ liệu mẫu
 
 ```bash

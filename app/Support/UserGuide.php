@@ -160,6 +160,51 @@ final class UserGuide
                 'link' => ['reports.performance', 'Mở Hiệu quả bài đăng'],
             ],
             [
+                'key' => 'manual', 'icon' => '✋', 'title' => 'Đăng tay lên fanpage', 'perms' => ['studio.produce', 'approvals.decide'],
+                'intro' => 'Dùng khi chưa có token Facebook: hệ thống vẫn lo soạn và duyệt, còn việc đăng do bạn làm trên Facebook.',
+                'steps' => [
+                    'Ở <strong>Fanpage</strong>, chọn chế độ <em>Đăng tay</em> cho trang (người có quyền cấu hình làm).',
+                    'Bài hoặc video được duyệt sẽ chuyển sang <em>Đã duyệt · chờ đăng tay</em>.',
+                    'Mở bài, sao chép nội dung và tải ảnh / video, đăng lên fanpage rồi dán link bài và bấm xác nhận đã đăng.',
+                    'Vài ngày sau, đọc số liệu trên Facebook và nhập vào khung <strong>📈 Hiệu quả bài đăng</strong>.',
+                ],
+                'tips' => ['Số liệu nhập tay được tính vào báo cáo và KPI chiến dịch như số liệu tự động.'],
+                'link' => ['posts.index', 'Mở Bài đăng ảnh / chữ'],
+            ],
+            [
+                'key' => 'links', 'icon' => '🔗', 'title' => 'Link theo dõi', 'perms' => ['reports.view', 'studio.produce', 'campaigns.manage'],
+                'intro' => 'Link ngắn gắn nguồn (UTM) để biết khách bấm từ đâu.',
+                'steps' => [
+                    'Vào <strong>Link theo dõi</strong>, đặt tên, dán địa chỉ đích, ghi nguồn (VD: facebook, zalo) và kênh (VD: social, ads).',
+                    'Chọn chiến dịch nếu có, rồi dùng link ngắn trong bài đăng hoặc quảng cáo.',
+                    'Số lượt bấm cập nhật ngay trên danh sách; bot xem trước link không được tính.',
+                ],
+                'tips' => ['Muốn link dùng được với khách bên ngoài thì hệ thống phải chạy trên địa chỉ công khai.'],
+                'link' => ['links.index', 'Mở Link theo dõi'],
+            ],
+            [
+                'key' => 'leads', 'icon' => '🧲', 'title' => 'Khách tiềm năng & phân tích kênh', 'perms' => ['campaigns.manage', 'approvals.decide'],
+                'intro' => 'Thu số điện thoại khách qua form công khai, theo dõi tới khi thành khách và so sánh các nguồn.',
+                'steps' => [
+                    'Vào <strong>Khách tiềm năng</strong>, tạo form (tiêu đề, lời giới thiệu, chiến dịch) rồi gửi link form cho khách. Thêm <code>?utm_source=facebook</code> vào cuối link để ghi nhận nguồn.',
+                    'Khách gửi form thì người quản lý nhận thông báo 🔔.',
+                    'Cập nhật trạng thái: <em>Mới → Đã liên hệ → Thành khách / Không thành</em>.',
+                    '<strong>Phân tích kênh</strong> cộng lượt bấm, số khách và số chốt theo nguồn và theo chiến dịch.',
+                ],
+                'tips' => ['Số điện thoại là dữ liệu cá nhân: không chép ra ngoài, xóa khi khách yêu cầu.'],
+                'link' => ['leads.index', 'Mở Khách tiềm năng'],
+            ],
+            [
+                'key' => 'account', 'icon' => '🔑', 'title' => 'Mật khẩu & tài khoản', 'perms' => [],
+                'intro' => 'Tự quản lý mật khẩu đăng nhập của bạn.',
+                'steps' => [
+                    'Bấm <strong>🔑 Đổi mật khẩu</strong> ở thanh trên cùng. Đổi xong, các thiết bị khác bị đăng xuất.',
+                    'Quên mật khẩu: bấm <em>Quên mật khẩu?</em> ở trang đăng nhập (cần hệ thống đã cấu hình email), hoặc nhờ Admin đặt mật khẩu tạm ở mục <em>Người dùng</em> rồi đổi lại ngay.',
+                ],
+                'tips' => [],
+                'link' => ['password.change', 'Mở Đổi mật khẩu'],
+            ],
+            [
                 'key' => 'approvals', 'icon' => '🛡️', 'title' => 'Phê duyệt', 'perms' => ['approvals.decide'],
                 'intro' => 'Mọi thứ AI tạo ra trước khi được dùng thật (kế hoạch, video và bài ảnh / chữ đăng fanpage) đều phải qua một người duyệt.',
                 'steps' => [

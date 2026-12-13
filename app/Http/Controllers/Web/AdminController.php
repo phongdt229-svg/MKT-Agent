@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Passwords;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -55,6 +56,20 @@ class AdminController extends Controller
         AuditLogger::log('user.role_changed', $user, ['from' => $old, 'to' => $data]);
 
         return back()->with('success', 'Đã cập nhật người dùng.');
+    }
+
+    public function resetPassword(Request $request, User $user)
+    {
+        Gate::authorize('users.manage');
+        abort_unless($user->organization_id === $request->user()->organization_id, 404);
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'Hãy dùng trang Đổi mật khẩu cho tài khoản của chính bạn.');
+        }
+        $data = $request->validate(['password' => ['required', Password::min(8)]], [], ['password' => 'mật khẩu tạm']);
+        Passwords::set($user, $data['password']);
+        AuditLogger::log('user.password_reset', $user);
+
+        return back()->with('success', 'Đã đặt mật khẩu tạm cho '.$user->name.'.');
     }
 
     public function audit(Request $request)

@@ -25,7 +25,8 @@ class DatabaseSeeder extends Seeder
             'reviewer' => 'Người phê duyệt',
             'auditor' => 'Kiểm toán viên',
         ] as $role => $name) {
-            $users[$role] = User::updateOrCreate(
+            // chỉ tạo khi chưa có: seed lại không được ghi đè mật khẩu đã đổi
+            $users[$role] = User::firstOrCreate(
                 ['email' => "{$role}@example.com"],
                 ['name' => $name, 'password' => 'password', 'role' => $role, 'organization_id' => $org->id, 'is_active' => true],
             );

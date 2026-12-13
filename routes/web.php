@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\SocialPostController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\PerformanceController;
 use App\Http\Controllers\Web\OfficeController;
+use App\Http\Controllers\Web\PasswordController;
 use App\Http\Controllers\Web\ProviderController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\StudioController;
@@ -34,10 +35,16 @@ Route::post('f/{code}', [App\Http\Controllers\Web\PublicLeadController::class, '
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::get('forgot-password', [PasswordController::class, 'forgot'])->name('password.request');
+    Route::post('forgot-password', [PasswordController::class, 'sendLink'])->name('password.email')->middleware('throttle:5,1');
+    Route::get('reset-password/{token}', [PasswordController::class, 'reset'])->name('password.reset');
+    Route::post('reset-password', [PasswordController::class, 'store'])->name('password.update')->middleware('throttle:login');
 });
 
 Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('account/password', [PasswordController::class, 'edit'])->name('password.change');
+    Route::put('account/password', [PasswordController::class, 'update'])->name('password.change.update')->middleware('throttle:login');
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('office', [OfficeController::class, 'index'])->name('office');
     Route::get('office/state', [OfficeController::class, 'state'])->name('office.state');
@@ -156,6 +163,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::get('admin/users', [AdminController::class, 'users'])->name('admin.users');
     Route::post('admin/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
     Route::patch('admin/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
+    Route::patch('admin/users/{user}/password', [AdminController::class, 'resetPassword'])->name('admin.users.password');
     Route::get('admin/audit', [AdminController::class, 'audit'])->name('admin.audit');
 
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
