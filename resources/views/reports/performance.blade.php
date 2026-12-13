@@ -35,6 +35,16 @@
     <div class="card stat"><div class="value">{{ $num($totals['engagements']) }}</div><div class="label">Tương tác · tỉ lệ {{ $pct($totals['rate']) }}</div></div>
 </div>
 
+<div class="card">
+    <h2>💡 Gợi ý tối ưu</h2>
+    @forelse($insights as $i)
+        <p><strong>{{ $i['title'] }}:</strong> {{ $i['best'] }} đang hiệu quả nhất, tỉ lệ tương tác {{ $pct($i['rate']) }} ({{ $i['posts'] }} bài), so với {{ $pct($i['worst_rate']) }} của {{ $i['worst'] }}.</p>
+    @empty
+        <p class="muted small">Chưa đủ dữ liệu: cần ít nhất 2 nhóm, mỗi nhóm {{ \App\Services\Marketing\ContentInsights::MIN_POSTS }} bài có số tiếp cận, trong khoảng thời gian đang chọn.</p>
+    @endforelse
+    @if($insights)<p class="small muted">Số bài còn ít nên chỉ nên xem là gợi ý để thử.@if($simulated) <strong>Có số liệu mô phỏng</strong>, đừng dùng để quyết định thật.@endif</p>@endif
+</div>
+
 <div class="card table-wrap">
     <h2>Từng bài đăng</h2>
     @if($rows->isEmpty())

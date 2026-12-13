@@ -26,6 +26,7 @@ class SocialPost extends Model
         'changes_requested' => 'Cần chỉnh sửa',
         'scheduled' => 'Đã duyệt · hẹn giờ đăng',
         'publishing' => 'Đang đăng fanpage',
+        'awaiting_manual' => 'Đã duyệt · chờ đăng tay',
         'published' => 'Đã đăng',
         'publish_failed' => 'Đăng thất bại',
         'rejected' => 'Từ chối',

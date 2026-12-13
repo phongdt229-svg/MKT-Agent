@@ -8,6 +8,7 @@ use App\Models\CampaignKpi;
 use App\Models\SocialPost;
 use App\Models\VideoProject;
 use App\Services\Marketing\CampaignPerformance;
+use App\Services\Marketing\ContentInsights;
 use App\Services\Marketing\PostMetricsService;
 use App\Services\AuditLogger;
 use Carbon\CarbonImmutable;
@@ -61,6 +62,7 @@ class PerformanceController extends Controller
         $totals['rate'] = $totals['reach'] ? round($totals['engagements'] / $totals['reach'] * 100, 2) : null;
 
         return view('reports.performance', [
+            'insights' => ContentInsights::build($rows), 'simulated' => $rows->contains(fn ($r) => ($r['video']->metrics['source'] ?? null) === 'mock'),
             'rows' => $rows->values(), 'totals' => $totals, 'days' => $days, 'sort' => $sort, 'kind' => $kind,
             'campaigns' => Campaign::orderBy('name')->get(['id', 'name']), 'campaignId' => $campaignId,
             'byCampaign' => $rows->groupBy(fn ($r) => $r['video']->campaign?->name ?? 'Không gắn chiến dịch')

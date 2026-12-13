@@ -20,7 +20,7 @@
             <h2>Bài đăng fanpage</h2>
             <div class="field"><label for="social_account_id">Fanpage</label>
                 <select id="social_account_id" name="social_account_id"><option value="">— Chưa chọn —</option>
-                    @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $video->social_account_id) == $f->id)>{{ $f->name }}{{ $f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)' }}</option>@endforeach
+                    @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $video->social_account_id) == $f->id)>{{ $f->name }}{{ $f->isManual() ? ' (đăng tay)' : ($f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)') }}</option>@endforeach
                 </select></div>
             <div class="field"><label for="caption">Caption *</label>
                 <textarea id="caption" name="caption" rows="9" required maxlength="2200">{{ old('caption', $video->caption) }}</textarea></div>

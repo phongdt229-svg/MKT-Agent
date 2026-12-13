@@ -13,7 +13,7 @@
         'changes_requested' => 'badge-purple', 'approved' => 'badge-green', 'rejected' => 'badge-red',
         // video
         'scripting' => 'badge-purple', 'script_ready' => 'badge-blue', 'rendering' => 'badge-purple',
-        'publishing' => 'badge-purple', 'published' => 'badge-green', 'publish_failed' => 'badge-red',
+        'publishing' => 'badge-purple', 'awaiting_manual' => 'badge-amber', 'published' => 'badge-green', 'publish_failed' => 'badge-red',
     ];
 @endphp
 <span class="badge {{ $colors[$value] ?? '' }}">{{ $label ?? $value }}</span>

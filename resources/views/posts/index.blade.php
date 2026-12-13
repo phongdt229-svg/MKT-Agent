@@ -52,7 +52,7 @@
             <div class="field"><label for="social_account_id">Đăng lên fanpage</label>
                 <select id="social_account_id" name="social_account_id">
                     <option value="">— Chọn sau —</option>
-                    @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $fanpages->count() === 1 ? $f->id : null) == $f->id)>{{ $f->name }}{{ $f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)' }}</option>@endforeach
+                    @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $fanpages->count() === 1 ? $f->id : null) == $f->id)>{{ $f->name }}{{ $f->isManual() ? ' (đăng tay)' : ($f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)') }}</option>@endforeach
                 </select></div>
             <div class="field"><label for="scheduled_at">Hẹn giờ đăng (giờ Việt Nam)</label>
                 <input type="datetime-local" id="scheduled_at" name="scheduled_at" value="{{ old('scheduled_at') }}" min="{{ now('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i') }}">

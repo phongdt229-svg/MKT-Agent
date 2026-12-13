@@ -25,6 +25,9 @@ use App\Http\Controllers\Web\TaskController;
 use App\Http\Controllers\Web\TaskExecutionController;
 use Illuminate\Support\Facades\Route;
 
+// Công khai: khách bấm link theo dõi không cần đăng nhập
+Route::get('l/{code}', [App\Http\Controllers\Web\TrackedLinkController::class, 'follow'])->name('links.follow')->middleware('throttle:120,1');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -103,6 +106,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('studio/{video}/rewrite', [StudioController::class, 'rewrite'])->name('studio.rewrite')->middleware('throttle:ai');
     Route::post('studio/{video}/render', [StudioController::class, 'render'])->name('studio.render');
     Route::post('studio/{video}/decision', [StudioController::class, 'decide'])->name('studio.decide');
+    Route::post('studio/{video}/mark-published', [App\Http\Controllers\Web\ManualPublishController::class, 'video'])->name('studio.mark_published');
     Route::post('studio/{video}/retry-publish', [StudioController::class, 'retryPublish'])->name('studio.retry');
     Route::post('studio/{video}/schedule', [StudioController::class, 'schedule'])->name('studio.schedule');
     // Clip tự làm (Google Flow, CapCut…): upload từng cảnh rồi ghép & gửi duyệt
@@ -116,6 +120,12 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('posts/{post}/submit', [SocialPostController::class, 'submit'])->name('posts.submit');
     Route::post('posts/{post}/decision', [SocialPostController::class, 'decide'])->name('posts.decide');
     Route::post('posts/{post}/schedule', [SocialPostController::class, 'schedule'])->name('posts.schedule');
+    Route::get('links', [App\Http\Controllers\Web\TrackedLinkController::class, 'index'])->name('links.index');
+    Route::post('links', [App\Http\Controllers\Web\TrackedLinkController::class, 'store'])->name('links.store');
+    Route::delete('links/{link}', [App\Http\Controllers\Web\TrackedLinkController::class, 'destroy'])->name('links.destroy');
+    Route::post('posts/{post}/manual-metrics', [App\Http\Controllers\Web\ManualPublishController::class, 'postMetrics'])->name('posts.manual_metrics');
+    Route::post('studio/{video}/manual-metrics', [App\Http\Controllers\Web\ManualPublishController::class, 'videoMetrics'])->name('studio.manual_metrics');
+    Route::post('posts/{post}/mark-published', [App\Http\Controllers\Web\ManualPublishController::class, 'post'])->name('posts.mark_published');
     Route::post('posts/{post}/retry-publish', [SocialPostController::class, 'retryPublish'])->name('posts.retry');
 
     // Thư viện file (lưu riêng tư) + đính kèm nhiệm vụ

@@ -278,6 +278,12 @@ class PostService
             return;
         }
         $account = SocialAccount::withoutGlobalScopes()->find($post->social_account_id);
+        if ($account?->enabled && $account->isManual()) {
+            $post->update(['status' => 'awaiting_manual', 'last_error' => null]);
+            Notifier::post($post, 'post_awaiting_manual', 'Đến lượt đăng tay: '.$post->title, 'Mở bài để copy nội dung lên fanpage "'.$account->name.'", rồi đánh dấu đã đăng.', '✋');
+
+            return;
+        }
         try {
             if (! $account || ! $account->isUsable()) {
                 throw new ProviderException('Fanpage không khả dụng (đã tắt hoặc thiếu token).', 'FANPAGE_UNAVAILABLE');
@@ -315,7 +321,7 @@ class PostService
 
             return $post->fresh();
         }
-        if (in_array($post->status, ['publishing', 'published', 'rejected'], true)) {
+        if (in_array($post->status, ['publishing', 'awaiting_manual', 'published', 'rejected'], true)) {
             throw new BusinessRuleException('Bài đã đăng / đang đăng / bị từ chối nên không đổi giờ được.', 'POST_SCHEDULE_LOCKED', 409);
         }
         if ($at !== null && $at <= now()) {

@@ -28,6 +28,9 @@
             @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))
                 <a href="{{ route('reports.performance') }}" data-tour="performance" @class(['active' => request()->routeIs('reports.performance')])>📈 Hiệu quả bài đăng</a>
             @endif
+            @if(auth()->user()->hasPermission('reports.view') || auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('campaigns.manage'))
+                <a href="{{ route('links.index') }}" @class(['active' => request()->routeIs('links.*')])>🔗 Link theo dõi</a>
+            @endif
             @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide') || auth()->user()->hasPermission('providers.view'))
                 <div class="section">Phòng sản xuất</div>
                 @if(auth()->user()->hasPermission('studio.produce') || auth()->user()->hasPermission('approvals.decide'))

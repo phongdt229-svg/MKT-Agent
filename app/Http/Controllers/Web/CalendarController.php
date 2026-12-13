@@ -52,6 +52,7 @@ class CalendarController extends Controller
                     [$type, $icon] = match ($v->status) {
                         'scheduled' => ['scheduled', '⏰'],
                         'publish_failed' => ['failed', '⚠️'],
+                        'awaiting_manual' => ['scheduled', '✋'],
                         default => ['planned', '📝'], // chưa duyệt: dự kiến đăng
                     };
                     $push($at->format('Y-m-d'), ['type' => $type, 'icon' => $icon, 'label' => $v->title, 'url' => $url, 'time' => $at->format('H:i')]);

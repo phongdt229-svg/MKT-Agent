@@ -1,0 +1,26 @@
+# Chạy local:  docker compose up -d --build   →  http://127.0.0.1:8001
+x-app: &app
+  image: mkt-agent:local
+  build: .
+  user: "${UID:-1000}:${GID:-1000}"
+  volumes:
+    - .:/app
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *app
+    container_name: mkt-web
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports:
+      - "127.0.0.1:8001:8000"
+
+  queue:
+    <<: *app
+    container_name: mkt-queue
+    command: php artisan queue:work --timeout=900
+
+  scheduler:
+    <<: *app
+    container_name: mkt-scheduler
+    command: php artisan schedule:work

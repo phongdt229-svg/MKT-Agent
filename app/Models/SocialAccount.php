@@ -14,6 +14,7 @@ class SocialAccount extends Model
     public const MODES = [
         'mock' => 'Giả lập (không đăng thật)',
         'live' => 'Đăng thật qua Facebook Graph API',
+        'manual' => 'Đăng tay (tự copy lên Facebook, không cần token)',
     ];
 
     protected $fillable = [
@@ -49,6 +50,11 @@ class SocialAccount extends Model
     public function isLive(): bool
     {
         return $this->mode === 'live';
+    }
+
+    public function isManual(): bool
+    {
+        return $this->mode === 'manual';
     }
 
     public function hasToken(): bool

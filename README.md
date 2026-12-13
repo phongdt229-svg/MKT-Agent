@@ -17,6 +17,17 @@ Stack: Laravel 12 (PHP 8.2), MySQL, Blade (không cần build frontend), Sanctum
 
 Ngoài phạm vi (theo PLAN §1.2): tự đăng bài, tự chạy quảng cáo, tự gửi email hàng loạt, Agent tự thực thi nhiệm vụ.
 
+## Chạy nhanh bằng Docker
+
+Cần có `.env` (đặt `DB_CONNECTION=sqlite`), thư mục `vendor/` và file `database/database.sqlite` đã migrate + seed.
+
+```bash
+docker compose up -d --build                   # web + queue + bộ lập lịch, có sẵn GD và ffmpeg
+ln -s ../storage/app/public public/storage     # một lần, để xem được video/ảnh
+docker compose exec web php artisan test
+docker compose restart queue scheduler         # sau khi sửa code hoặc .env
+```
+
 ## Cài đặt
 
 ```bash

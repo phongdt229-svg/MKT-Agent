@@ -65,7 +65,7 @@
     <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
 @elseif($video->status === 'published')
     <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->format('d/m/Y H:i') }}.
-        @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@else <span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@endif</div>
+        @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@elseif($video->post_id)<span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@else <span class="muted">(đăng tay)</span>@endif</div>
 @elseif($video->status === 'scheduled')
     <div class="alert alert-info" role="status">⏰ Đã duyệt. Quản lý Fanpage sẽ tự đăng lên <strong>{{ $video->socialAccount?->name }}</strong> lúc <strong>{{ $video->scheduled_at?->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</strong> (giờ Việt Nam).</div>
 @elseif($video->status === 'pending_approval')
@@ -81,6 +81,12 @@
             <form method="POST" action="{{ route('studio.retry', $video) }}" style="display:inline">@csrf <button class="btn btn-secondary btn-sm">Thử đăng lại</button></form>
         @endif
     </div>
+@endif
+
+@if($video->status === 'awaiting_manual')
+    @include('partials.manual_publish', ['what' => 'video', 'account' => $video->socialAccount, 'text' => $video->fullCaption(),
+        'files' => $video->video_url ? [$video->video_url] : collect($video->video_clips['clips'] ?? [])->where('status', 'done')->pluck('url')->all(),
+        'action' => route('studio.mark_published', $video)])
 @endif
 
 @if($s)
@@ -118,7 +124,8 @@
                 </p>
             @endif
         </div>
-        @if($video->status === 'published')@include('partials.post_metrics', ['video' => $video])@endif
+        @if($video->status === 'published' && $video->post_id)@include('partials.post_metrics', ['video' => $video])
+        @elseif($video->status === 'published')@include('partials.manual_metrics', ['video' => $video, 'action' => route('studio.manual_metrics', $video)])@endif
         <div class="card">
             <h2>Bài đăng fanpage</h2>
             <div class="fb-post">
@@ -257,7 +264,7 @@
         <h2>Phê duyệt đăng fanpage</h2>
         @php
             $tz = 'Asia/Ho_Chi_Minh';
-            $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($video->status, ['publishing', 'published', 'rejected'], true);
+            $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($video->status, ['publishing', 'awaiting_manual', 'published', 'rejected'], true);
         @endphp
         <div class="schedule-box">
             <p class="small"><strong>⏰ Giờ đăng:</strong>

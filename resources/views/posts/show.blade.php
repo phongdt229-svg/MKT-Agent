@@ -43,7 +43,7 @@
     <div class="alert alert-info" role="status">📘 Đang đăng bài lên <strong>{{ $post->socialAccount?->name }}</strong>…</div>
 @elseif($post->status === 'published')
     <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $post->socialAccount?->name }}</strong> lúc {{ $post->published_at?->setTimezone($tz)->format('H:i d/m/Y') }}.
-        @if($post->post_url && $post->socialAccount?->isLive())<a href="{{ $post->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@else <span class="muted">(Fanpage giả lập — mã bài: {{ $post->post_id }})</span>@endif</div>
+        @if($post->post_url && $post->socialAccount?->mode !== 'mock')<a href="{{ $post->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@elseif($post->post_id)<span class="muted">(Fanpage giả lập — mã bài: {{ $post->post_id }})</span>@else <span class="muted">(đăng tay)</span>@endif</div>
 @elseif($post->status === 'scheduled')
     <div class="alert alert-info" role="status">⏰ Đã duyệt. Bài sẽ tự đăng lên <strong>{{ $post->socialAccount?->name }}</strong> lúc <strong>{{ $post->scheduled_at?->setTimezone($tz)->format('H:i d/m/Y') }}</strong> (giờ Việt Nam).</div>
 @elseif($post->status === 'pending_approval')
@@ -59,6 +59,11 @@
             <form method="POST" action="{{ route('posts.retry', $post) }}" style="display:inline">@csrf <button class="btn btn-secondary btn-sm">Thử đăng lại</button></form>
         @endif
     </div>
+@endif
+
+@if($post->status === 'awaiting_manual')
+    @include('partials.manual_publish', ['what' => 'ảnh (nếu có)', 'account' => $post->socialAccount, 'text' => $post->fullMessage(),
+        'files' => $post->type === 'text' ? [] : $photos->map->url()->values()->all(), 'action' => route('posts.mark_published', $post)])
 @endif
 
 <div class="studio-grid">
@@ -85,7 +90,8 @@
             @if($post->type === 'text' && $n)<p class="small muted">Bài chỉ chữ: {{ $n }} ảnh đã chọn sẽ không được đăng.</p>@endif
         </div>
 
-        @if($post->status === 'published')@include('partials.post_metrics', ['video' => $post])@endif
+        @if($post->status === 'published' && $post->post_id)@include('partials.post_metrics', ['video' => $post])
+        @elseif($post->status === 'published')@include('partials.manual_metrics', ['video' => $post, 'action' => route('posts.manual_metrics', $post)])@endif
 
         <div class="card">
             <div class="actions" style="justify-content:space-between">
@@ -150,7 +156,7 @@
                         </select></div>
                     <div class="field"><label for="e-fanpage">Fanpage</label>
                         <select id="e-fanpage" name="social_account_id"><option value="">— Chọn —</option>
-                            @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $post->social_account_id) == $f->id)>{{ $f->name }}{{ $f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)' }}</option>@endforeach
+                            @foreach($fanpages as $f)<option value="{{ $f->id }}" @selected(old('social_account_id', $post->social_account_id) == $f->id)>{{ $f->name }}{{ $f->isManual() ? ' (đăng tay)' : ($f->isLive() || str_contains($f->name, 'giả lập') ? '' : ' (giả lập)') }}</option>@endforeach
                         </select></div>
                 </div>
                 <button class="btn">💾 Lưu</button>
@@ -161,7 +167,7 @@
 
         <div class="card">
             <h2>Phê duyệt đăng fanpage</h2>
-            @php $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($post->status, ['publishing', 'published', 'rejected'], true); @endphp
+            @php $canSchedule = ($canProduce || $user->hasPermission('approvals.decide')) && ! in_array($post->status, ['publishing', 'awaiting_manual', 'published', 'rejected'], true); @endphp
             <div class="schedule-box">
                 <p class="small"><strong>⏰ Giờ đăng:</strong>
                     @if($post->scheduled_at) {{ $post->scheduled_at->setTimezone($tz)->format('H:i d/m/Y') }} (giờ Việt Nam)

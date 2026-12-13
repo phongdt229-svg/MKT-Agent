@@ -1,0 +1,3 @@
+# Image chỉ cần cấu hình PHP; không gửi mã nguồn, DB hay .env vào lúc build.
+*
+!docker

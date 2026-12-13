@@ -15,7 +15,7 @@
         @foreach($fanpages as $f)
             <tr>
                 <td><strong>{{ $f->name }}</strong><div class="small muted">Page ID: {{ $f->page_id }}</div></td>
-                <td>{!! $f->isLive() ? '<span class="badge badge-blue">Đăng thật</span>' : '<span class="badge">Giả lập</span>' !!}</td>
+                <td>{!! $f->isLive() ? '<span class="badge badge-blue">Đăng thật</span>' : ($f->isManual() ? '<span class="badge badge-amber">Đăng tay</span>' : '<span class="badge">Giả lập</span>') !!}</td>
                 <td><code>{{ $f->isLive() ? $f->maskedToken() : 'không cần' }}</code></td>
                 <td>
                     @if($f->last_checked_at)

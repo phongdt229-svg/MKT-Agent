@@ -523,8 +523,8 @@ class StudioService
         if (! $account || ! $account->isUsable()) {
             throw new BusinessRuleException('Video chưa chọn fanpage hoặc fanpage đang tắt/thiếu token. Hãy chọn fanpage trước khi duyệt.', 'FANPAGE_UNAVAILABLE', 422);
         }
-        if ($account->isLive() && $project->video_is_mock) {
-            throw new BusinessRuleException('Fanpage "'.$account->name.'" đăng thật nhưng video chỉ là bản mô phỏng (Mock). Hãy cấu hình dịch vụ làm phim thật hoặc chọn fanpage giả lập.', 'VIDEO_NOT_AVAILABLE', 422);
+        if (($account->isLive() || $account->isManual()) && $project->video_is_mock) {
+            throw new BusinessRuleException('Fanpage "'.$account->name.'" đăng ra thật nhưng video chỉ là bản mô phỏng (Mock). Hãy cấu hình dịch vụ làm phim thật hoặc chọn fanpage giả lập.', 'VIDEO_NOT_AVAILABLE', 422);
         }
         if ($account->isLive() && ! $project->video_url) {
             throw new BusinessRuleException('Video gồm nhiều cảnh nhưng chưa được ghép thành 1 file (cần cài ffmpeg rồi bấm "Làm lại phim"). Facebook chỉ nhận 1 file video.', 'VIDEO_NOT_MERGED', 422);
@@ -546,6 +546,12 @@ class StudioService
         }
 
         $account = SocialAccount::withoutGlobalScopes()->find($project->social_account_id);
+        if ($account?->enabled && $account->isManual()) {
+            $project->update(['status' => 'awaiting_manual', 'last_error' => null]);
+            Notifier::video($project, 'video_awaiting_manual', 'Đến lượt đăng tay: '.$project->title, 'Mở video để tải file và copy caption lên fanpage "'.$account->name.'", rồi đánh dấu đã đăng.', '✋');
+
+            return;
+        }
         try {
             if (! $account || ! $account->isUsable()) {
                 throw new ProviderException('Fanpage không khả dụng (đã tắt hoặc thiếu token).', 'FANPAGE_UNAVAILABLE');
@@ -590,7 +596,7 @@ class StudioService
 
             return $project->fresh();
         }
-        if (in_array($project->status, ['publishing', 'published', 'rejected'], true)) {
+        if (in_array($project->status, ['publishing', 'awaiting_manual', 'published', 'rejected'], true)) {
             throw new BusinessRuleException('Video đã đăng / đang đăng / bị từ chối nên không đổi giờ được.', 'VIDEO_SCHEDULE_LOCKED', 409);
         }
         if ($at !== null && $at <= now()) {
@@ -654,7 +660,9 @@ class StudioService
     public function testAccount(SocialAccount $account): array
     {
         try {
-            $message = $this->publisherFor($account)->healthCheck($account);
+            $message = $account->isManual()
+                ? 'Chế độ đăng tay: không kết nối Facebook, bạn tự đăng bài đã duyệt.'
+                : $this->publisherFor($account)->healthCheck($account);
             $ok = true;
         } catch (ProviderException $e) {
             $message = $e->getMessage();
