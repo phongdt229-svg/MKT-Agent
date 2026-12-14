@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Models\Agent;
 use App\Support\AiBudget;
+use App\Support\CostEstimator;
 use App\Http\Controllers\Controller;
 use App\Support\UsageReport;
 use Carbon\CarbonImmutable;
@@ -76,6 +78,42 @@ class ReportController extends Controller
     }
 
     /** Xem theo ngày / tháng / năm. Mặc định tự chọn theo độ dài khoảng thời gian. */
+    /** Ước tính chi phí trước khi sản xuất: số video × (token viết kịch bản + tiền làm phim). Chỉ tính, không gọi AI. */
+    public function estimate(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('reports.view') || $user->hasPermission('studio.produce'), 403);
+
+        $models = CostEstimator::models();
+        $resolutions = array_keys(config('studio.video.gemini.usd_per_second'));
+        $scriptModel = Agent::where('code', config('studio.script_agent_code'))->with('provider')->first()?->effectiveModel();
+        $defaults = [
+            'videos' => 10, 'seconds' => 120,
+            'resolution' => config('studio.video.gemini.resolution'),
+            'model' => in_array($scriptModel, $models, true) ? $scriptModel : 'gemini-3.5-flash-lite',
+            'script_runs' => 1, 'render_runs' => 1,
+        ];
+        $input = $request->validate([
+            'videos' => 'nullable|integer|min:1|max:1000',
+            'seconds' => 'nullable|integer|min:3|max:600',
+            'resolution' => ['nullable', \Illuminate\Validation\Rule::in($resolutions)],
+            'model' => ['nullable', \Illuminate\Validation\Rule::in($models)],
+            'script_runs' => 'nullable|integer|min:1|max:10',
+            'render_runs' => 'nullable|integer|min:1|max:5',
+        ]);
+        $input = array_merge($defaults, array_filter($input, fn ($v) => $v !== null));
+
+        return view('reports.estimate', [
+            'input' => $input,
+            'result' => CostEstimator::estimate($input),
+            'models' => $models,
+            'resolutions' => $resolutions,
+            'rate' => (float) config('ai.usd_vnd_rate'),
+            'budget' => AiBudget::status($user->organization_id),
+            'driver' => config('studio.video.driver'),
+        ]);
+    }
+
     private function group(Request $request, CarbonImmutable $from, CarbonImmutable $to): string
     {
         $days = $from->diffInDays($to) + 1;

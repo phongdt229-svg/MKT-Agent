@@ -17,7 +17,7 @@
         $canStudio = $can('studio.produce', 'approvals.decide');
         $pendingNav = $u->hasPermission('approvals.decide') ? \App\Models\Approval::where('status', 'pending')->count() : 0;
         // Mục ít dùng nằm trong "Công cụ khác"; tự mở khi đang ở một trang trong đó.
-        $moreOpen = request()->routeIs('office', 'tasks.*', 'ai.*', 'links.*', 'reports.channels', 'reports.usage*', 'agents.*', 'providers.*', 'admin.*');
+        $moreOpen = request()->routeIs('office', 'tasks.*', 'ai.*', 'links.*', 'reports.channels', 'reports.usage*', 'reports.estimate', 'agents.*', 'providers.*', 'admin.*');
     @endphp
     <aside class="sidebar">
         <a class="brand" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }} — Trang chủ">@include('partials.logo', ['size' => 32])</a>
@@ -79,6 +79,9 @@
                 @can('reports.view')
                     <a href="{{ route('reports.usage') }}" data-tour="reports" @class(['active' => request()->routeIs('reports.usage*')])>Token &amp; chi phí</a>
                 @endcan
+                @if($can('reports.view', 'studio.produce'))
+                    <a href="{{ route('reports.estimate') }}" @class(['active' => request()->routeIs('reports.estimate')])>Ước tính chi phí</a>
+                @endif
                 @can('users.manage')
                     <a href="{{ route('admin.users') }}" @class(['active' => request()->routeIs('admin.users')])>Người dùng</a>
                 @endcan

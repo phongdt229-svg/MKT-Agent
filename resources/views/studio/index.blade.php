@@ -9,6 +9,7 @@
         <h1>🎬 Phòng sản xuất video</h1>
         <p class="muted">Biên kịch AI viết kịch bản → Đạo diễn AI làm phim ngang 16:9 → người duyệt kiểm tra → Quản lý Fanpage đăng kèm caption.</p>
     </div>
+    <a class="btn btn-secondary" href="{{ route('reports.estimate') }}">🧮 Ước tính chi phí</a>
 </div>
 
 <div class="grid grid-4">

@@ -108,6 +108,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
 
     // Phòng sản xuất: kịch bản → phim AI → duyệt → fanpage
+    Route::get('cost-estimate', [App\Http\Controllers\Web\ReportController::class, 'estimate'])->name('reports.estimate');
     Route::get('studio', [StudioController::class, 'index'])->name('studio.index');
     Route::post('studio', [StudioController::class, 'store'])->name('studio.store')->middleware('throttle:ai');
     Route::get('studio/{video}', [StudioController::class, 'show'])->name('studio.show');
