@@ -78,7 +78,7 @@
                 @else
                     <div class="fb-caption muted">(Chưa có nội dung)</div>
                 @endif
-                @if($post->hashtags)<div class="fb-tags">{{ implode(' ', $post->hashtags) }}</div>@endif
+                @if($tagLine = implode(' ', \App\Support\Hashtags::missing($post->message, $post->hashtags)))<div class="fb-tags">{{ $tagLine }}</div>@endif
                 @if($post->type !== 'text' && $n)
                     <div class="fb-photos {{ $grid }}">
                         @foreach($photos->take($n > 4 ? 6 : 4) as $img)<img src="{{ $img->url() }}" alt="{{ $img->displayName() }}">@endforeach

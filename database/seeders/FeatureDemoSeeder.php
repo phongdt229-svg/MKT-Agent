@@ -152,26 +152,15 @@ class FeatureDemoSeeder extends Seeder
         $mock = $q()->where('type', 'mock')->firstOrFail();
         $mock->forceFill(['last_checked_at' => now()->subHours(3), 'last_check_status' => 'ok', 'last_check_message' => 'Mock provider luôn sẵn sàng (không gọi mạng).'])->save();
 
-        $claude = $q()->where('name', 'Anthropic Claude')->firstOrFail();
-        if (! $claude->hasApiKey()) {
-            $claude->forceFill(['last_checked_at' => now()->subDay(), 'last_check_status' => 'failed', 'last_check_message' => 'Chưa cấu hình API key.'])->save();
-        }
-
-        $ollama = AiProvider::withoutGlobalScopes()->firstOrCreate(
-            ['organization_id' => $this->org->id, 'name' => 'Ollama (máy local)'],
-            ['type' => 'openai_compatible', 'base_url' => 'http://127.0.0.1:11434/v1', 'default_model' => 'llama3.1',
-                'models' => ['qwen2.5'], 'enabled' => false, 'created_by' => $this->u['admin']->id],
-        );
-
         // Google Gemini: dùng GEMINI_API_KEY trong .env; chỉ bật khi đã có key
         $gemini = AiProvider::withoutGlobalScopes()->firstOrCreate(
             ['organization_id' => $this->org->id, 'name' => 'Google Gemini'],
-            ['type' => 'gemini', 'default_model' => 'gemini-4-hydrogen',
+            ['type' => 'gemini', 'default_model' => 'gemini-3.5-flash-lite',
                 'models' => ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'],
                 'enabled' => (bool) config('ai.gemini.api_key'), 'timeout_seconds' => 180, 'created_by' => $this->u['admin']->id],
         );
 
-        return ['mock' => $mock, 'claude' => $claude, 'ollama' => $ollama, 'gemini' => $gemini];
+        return ['mock' => $mock, 'gemini' => $gemini];
     }
 
     private function agents(array $p): void
@@ -241,7 +230,7 @@ class FeatureDemoSeeder extends Seeder
         $this->stamp($plan, $at);
 
         if ($status === 'failed') {
-            $this->planRun($plan, 'plan_generation', 'failed', $at, 'claude-sonnet-5-5', error: ['RATE_LIMITED', 'Provider đang giới hạn tần suất (429). Vui lòng thử lại sau.']);
+            $this->planRun($plan, 'plan_generation', 'failed', $at, 'gemini-3.8-flash', error: ['RATE_LIMITED', 'Provider đang giới hạn tần suất (429). Vui lòng thử lại sau.']);
 
             return $plan;
         }
@@ -260,7 +249,7 @@ class FeatureDemoSeeder extends Seeder
             'questions' => ['Có cần bản tiếng Anh không?'],
         ], $this->agents->keys()->all());
 
-        $run1 = $this->planRun($plan, 'plan_generation', 'succeeded', $at->copy()->addMinutes(1), 'claude-sonnet-5-5', $content);
+        $run1 = $this->planRun($plan, 'plan_generation', 'succeeded', $at->copy()->addMinutes(1), 'gemini-3.8-flash', $content);
         $plan->versions()->create(['version' => 1, 'content' => $content, 'source' => 'ai', 'ai_run_id' => $run1->id])
             ->forceFill(['created_at' => $at->copy()->addMinutes(2)])->save();
         $version = 1;
@@ -276,7 +265,7 @@ class FeatureDemoSeeder extends Seeder
 
         if ($revised) {
             $event($this->u['reviewer'], 'changes_requested', 1, 'Thêm bước phân nhóm khách trước khi viết email.', $at->copy()->addHours(2));
-            $run2 = $this->planRun($plan, 'plan_revision', 'succeeded', $at->copy()->addHours(2)->addMinutes(1), 'claude-sonnet-5-5', $content);
+            $run2 = $this->planRun($plan, 'plan_revision', 'succeeded', $at->copy()->addHours(2)->addMinutes(1), 'gemini-3.8-flash', $content);
             $plan->versions()->create(['version' => 2, 'content' => $content, 'source' => 'ai', 'ai_run_id' => $run2->id, 'note' => 'AI chỉnh theo nhận xét'])
                 ->forceFill(['created_at' => $at->copy()->addHours(2)->addMinutes(2)])->save();
             $event(null, 'resubmitted', 2, null, $at->copy()->addHours(2)->addMinutes(2));
@@ -372,9 +361,9 @@ class FeatureDemoSeeder extends Seeder
         $videos = VideoProject::withoutGlobalScopes()->where('organization_id', $this->org->id)->get();
         $people = [$this->u['marketer'], $this->u['content'], $this->u['team_leader'], $this->u['manager']];
         $models = [ // model => [tỷ trọng, khoảng token vào, khoảng token ra]
-            'claude-sonnet-5-5' => [6, [3000, 9000], [1800, 6000]],
-            'claude-opus-5-5' => [2, [5000, 14000], [3000, 9000]],
-            'claude-haiku-5-5' => [3, [1500, 5000], [600, 2500]],
+            'gemini-3.8-flash' => [6, [3000, 9000], [1800, 6000]],
+            'gemini-4-carbon' => [2, [5000, 14000], [3000, 9000]],
+            'gemini-3.5-flash-lite' => [3, [1500, 5000], [600, 2500]],
             'mock' => [2, [800, 1500], [900, 1600]],
         ];
         $pick = function () use ($models) {
@@ -413,7 +402,7 @@ class FeatureDemoSeeder extends Seeder
                     'campaign_id' => $video?->campaign_id ?? $plan?->campaign_id,
                     'ai_plan_id' => $plan?->id, 'video_project_id' => $video?->id,
                     'agent_id' => $agent?->id, 'model' => $model,
-                    'provider_id' => $model === 'mock' ? $providers['mock']->id : $providers['claude']->id,
+                    'provider_id' => $model === 'mock' ? $providers['mock']->id : $providers['gemini']->id,
                     'status' => $status,
                     'input_summary' => ['title' => $video?->title ?? $plan?->title, 'history' => true],
                     'input_tokens' => $tokens[0], 'output_tokens' => $tokens[1],
@@ -497,7 +486,7 @@ class FeatureDemoSeeder extends Seeder
             return;
         }
         $entries = [
-            [72, 'admin', 'provider.updated', 'AiProvider', ['name' => 'Anthropic Claude', 'api_key' => '[REDACTED]']],
+            [72, 'admin', 'provider.updated', 'AiProvider', ['name' => 'Google Gemini', 'api_key' => '[REDACTED]']],
             [70, 'admin', 'provider.tested', 'AiProvider', ['ok' => false]],
             [60, 'admin', 'user.created', 'User', ['email' => 'content@example.com', 'role' => 'marketer']],
             [50, 'manager', 'agent.updated', 'Agent', ['code' => 'content_writer', 'version' => 2]],

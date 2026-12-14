@@ -47,15 +47,15 @@ class DatabaseSeeder extends Seeder
             ['type' => 'mock', 'default_model' => 'mock', 'enabled' => true, 'created_by' => $users['admin']->id],
         );
 
-        $anthropicKey = env('ANTHROPIC_API_KEY');
+        // Google Gemini: dùng GEMINI_API_KEY trong .env (chung key với làm phim); chỉ bật khi đã có key.
         AiProvider::withoutGlobalScopes()->firstOrCreate(
-            ['organization_id' => $org->id, 'name' => 'Anthropic Claude'],
+            ['organization_id' => $org->id, 'name' => 'Google Gemini'],
             [
-                'type' => 'anthropic',
-                'default_model' => 'claude-opus-5-5',
-                'models' => ['claude-sonnet-5-5', 'claude-haiku-5-5'],
-                'api_key' => $anthropicKey ?: null,
-                'enabled' => (bool) $anthropicKey,
+                'type' => 'gemini',
+                'default_model' => 'gemini-3.5-flash-lite',
+                'models' => ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash'],
+                'enabled' => (bool) config('ai.gemini.api_key'),
+                'timeout_seconds' => 180,
                 'created_by' => $users['admin']->id,
             ],
         );

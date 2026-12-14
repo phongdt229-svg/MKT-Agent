@@ -45,6 +45,9 @@ TXT;
         if ($photos->isNotEmpty()) {
             $parts[] = 'Ảnh đính kèm (tên file do người dùng đặt): '.$photos->map(fn ($p) => $p->displayName())->implode('; ');
         }
+        if ($page = $post->socialAccount?->name) {
+            $parts[] = 'Fanpage sẽ đăng: '.trim(preg_replace('/\s*\((giả lập|đăng tay)\)\s*$/u', '', $page));
+        }
         if ($brand = BrandKit::context($post->organization_id)) {
             $parts[] = $brand;
         }

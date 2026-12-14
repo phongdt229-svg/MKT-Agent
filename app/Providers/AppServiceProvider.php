@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Giao diện chỉ có tiếng Việt: "3 ngày trước" thay vì "3 days ago" (không phụ thuộc APP_LOCALE).
+        \Illuminate\Support\Carbon::setLocale('vi');
+
         Relation::morphMap(['ai_plan' => AiPlan::class, 'video_project' => VideoProject::class, 'social_post' => SocialPost::class]);
 
         // Mỗi permission trong config/rbac.php là một Gate ability: @can('tasks.manage'), can:tasks.manage

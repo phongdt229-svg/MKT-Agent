@@ -24,7 +24,7 @@ class ProviderController extends Controller
     {
         Gate::authorize('providers.manage');
 
-        return view('providers.form', ['provider' => new AiProvider(['type' => 'anthropic', 'default_model' => 'claude-opus-5-5', 'enabled' => true, 'timeout_seconds' => 180])]);
+        return view('providers.form', ['provider' => new AiProvider(['type' => 'gemini', 'default_model' => 'gemini-3.5-flash-lite', 'enabled' => true, 'timeout_seconds' => 180])]);
     }
 
     public function store(ProviderRequest $request)

@@ -385,20 +385,22 @@ final class UserGuide
     {
         $steps = [
             [null, [], 'Chào mừng tới '.config('app.name').' 👋', 'Đây là phòng marketing có các nhân viên AI làm việc cùng bạn. AI đề xuất và làm, <strong>con người duyệt</strong> — không có gì được đăng hay tiêu tiền khi chưa có người duyệt. Đi một vòng 1 phút nhé!'],
-            ['[data-tour=dashboard]', [], 'Dashboard', 'Việc của bạn, việc quá hạn và đề xuất chờ duyệt — mở mỗi sáng.'],
-            ['[data-tour=office]', [], 'Văn phòng AI 3D', 'Xem các Agent và đồng nghiệp đang làm gì. Trang trí đổi theo mùa và ngày lễ.'],
-            ['[data-tour=brand]', [], 'Thương hiệu', 'Giọng văn, sản phẩm, giá và ưu đãi đã xác nhận. AI dùng dữ liệu này cho mọi nội dung và cảnh báo khi viết sai giá hay dùng từ cấm.'],
-            ['[data-tour=tasks]', [], 'Nhiệm vụ', 'Việc được giao cho bạn hoặc cho Agent AI. Đổi trạng thái, bình luận, nhận kết quả của Agent.'],
+            ['[data-tour=dashboard]', [], 'Trang chủ', 'Lối tắt tới việc chính: làm video, đăng bài, mục chờ duyệt — mở mỗi sáng.'],
+            ['#create-menu summary', [], 'Tạo mới', 'Nút nhanh để tạo video, bài đăng, kế hoạch AI hoặc nhiệm vụ từ bất kỳ trang nào.'],
             ['[data-tour=studio]', ['studio.produce', 'approvals.decide'], 'Sản xuất video', 'Viết brief → AI viết kịch bản, làm phim → người duyệt → tự đăng fanpage (có thể hẹn giờ).'],
             ['[data-tour=posts]', ['studio.produce', 'approvals.decide'], 'Bài đăng ảnh / chữ', 'Đăng bài chữ, 1 ảnh hoặc album: AI gợi ý 3 caption → bạn chọn → người duyệt → tự đăng (có thể hẹn giờ).'],
-            ['[data-tour=media]', [], 'Thư viện file', 'Logo, ảnh sản phẩm, clip và tài liệu của cả nhóm, lưu riêng tư. Dùng lại khi đăng bài, làm video, đính kèm nhiệm vụ.'],
-            ['[data-tour=ai]', ['ai.plan', 'approvals.decide'], 'AI Manager', 'Nhập mục tiêu, AI lập kế hoạch và chia việc cho các Agent.'],
-            ['[data-tour=approvals]', ['approvals.decide'], 'Phê duyệt', 'Hàng chờ những thứ cần bạn duyệt trước khi dùng thật.'],
-            ['[data-tour=reports]', ['reports.view'], 'Token & chi phí', 'Theo dõi chi phí AI và ngân sách tháng.'],
-            ['[data-tour=performance]', ['reports.view', 'studio.produce', 'approvals.decide'], 'Hiệu quả bài đăng', 'Lượt xem, tiếp cận, tương tác của từng video và bài đăng — tự cập nhật mỗi giờ và cộng vào KPI chiến dịch.'],
-            ['[data-tour=bell] summary', [], 'Thông báo', 'Số đỏ là thông báo chưa đọc: việc mới, bài cần duyệt, video đã đăng…'],
             ['[data-tour=calendar]', [], 'Lịch nội dung', 'Ngày lễ Việt Nam, video hẹn giờ và deadline trong một lịch tháng.'],
-            ['[data-tour=help]', [], 'Cần trợ giúp?', 'Hướng dẫn chi tiết từng tính năng luôn ở đây. Danh sách <strong>Bắt đầu nhanh</strong> trên Dashboard gợi ý việc nên thử trước.'],
+            ['[data-tour=approvals]', ['approvals.decide'], 'Phê duyệt', 'Hàng chờ những thứ cần bạn duyệt trước khi dùng thật.'],
+            ['[data-tour=performance]', ['reports.view', 'studio.produce', 'approvals.decide'], 'Hiệu quả bài đăng', 'Lượt xem, tiếp cận, tương tác của từng video và bài đăng — tự cập nhật mỗi giờ và cộng vào KPI chiến dịch.'],
+            ['[data-tour=brand]', [], 'Thương hiệu', 'Giọng văn, sản phẩm, giá và ưu đãi đã xác nhận. AI dùng dữ liệu này cho mọi nội dung và cảnh báo khi viết sai giá hay dùng từ cấm.'],
+            ['[data-tour=media]', [], 'Thư viện file', 'Logo, ảnh sản phẩm, clip và tài liệu của cả nhóm, lưu riêng tư. Dùng lại khi đăng bài, làm video, đính kèm nhiệm vụ.'],
+            ['.nav-more > summary', [], 'Công cụ khác', 'Các mục ít dùng hơn: AI Manager, nhiệm vụ, Kanban, Văn phòng 3D, báo cáo chi phí, quản trị…'],
+            ['[data-tour=ai]', ['ai.plan', 'approvals.decide'], 'AI Manager', 'Nhập mục tiêu, AI lập kế hoạch và chia việc cho các Agent.'],
+            ['[data-tour=tasks]', [], 'Nhiệm vụ', 'Việc được giao cho bạn hoặc cho Agent AI. Đổi trạng thái, bình luận, nhận kết quả của Agent.'],
+            ['[data-tour=office]', [], 'Văn phòng AI 3D', 'Xem các Agent và đồng nghiệp đang làm gì. Trang trí đổi theo mùa và ngày lễ.'],
+            ['[data-tour=reports]', ['reports.view'], 'Token & chi phí', 'Theo dõi chi phí AI và ngân sách tháng.'],
+            ['[data-tour=bell] summary', [], 'Thông báo', 'Số đỏ là thông báo chưa đọc: việc mới, bài cần duyệt, video đã đăng…'],
+            ['[data-tour=help]', [], 'Cần trợ giúp?', 'Hướng dẫn chi tiết từng tính năng luôn ở đây. Danh sách <strong>Bắt đầu nhanh</strong> trên Trang chủ gợi ý việc nên thử trước.'],
         ];
 
         return array_values(array_map(

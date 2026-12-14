@@ -94,7 +94,7 @@ class AgentExecutionTest extends TestCase
         $this->app->instance(\App\Services\Ai\Adapters\MockAdapter::class, new class implements \App\Services\Ai\Adapters\ProviderAdapter {
             public function generate(\App\Models\AiProvider $provider, \App\Services\Ai\GenerateRequest $request): \App\Services\Ai\GenerateResponse
             {
-                return new \App\Services\Ai\GenerateResponse('', 1200, 800, 'claude-sonnet-5-5');
+                return new \App\Services\Ai\GenerateResponse('', 1200, 800, 'gemini-3.8-flash');
             }
 
             public function healthCheck(\App\Models\AiProvider $provider): string
@@ -102,7 +102,7 @@ class AgentExecutionTest extends TestCase
                 return 'ok';
             }
         });
-        Agent::withoutGlobalScopes()->where('code', 'content_writer')->update(['model' => 'claude-sonnet-5-5']);
+        Agent::withoutGlobalScopes()->where('code', 'content_writer')->update(['model' => 'gemini-3.8-flash']);
         $task = $this->agentTask();
 
         $this->actingAs($this->users['manager'])->post(route('tasks.execute', $task));

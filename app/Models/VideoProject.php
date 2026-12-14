@@ -134,12 +134,10 @@ class VideoProject extends Model
         return $this->rendered_at !== null;
     }
 
-    /** Caption đầy đủ dùng khi đăng: caption + hashtag. */
+    /** Caption đầy đủ dùng khi đăng: caption + hashtag (không lặp hashtag đã có trong caption). */
     public function fullCaption(): string
     {
-        $tags = implode(' ', $this->hashtags ?? []);
-
-        return trim(trim((string) $this->caption)."\n\n".$tags);
+        return \App\Support\Hashtags::append($this->caption, $this->hashtags);
     }
 
     /** Bước hiện tại trên thanh tiến trình: 1 kịch bản, 2 làm phim, 3 duyệt, 4 đăng. */

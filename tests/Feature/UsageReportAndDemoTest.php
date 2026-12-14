@@ -19,7 +19,7 @@ class UsageReportAndDemoTest extends TestCase
     {
         $this->setUpOrganization();
         $agent = \App\Models\Agent::withoutGlobalScopes()->first();
-        foreach ([[1000, 500, 'claude-sonnet-5-5', 0], [2000, 1000, 'claude-opus-5-5', 1], [400, 100, 'claude-sonnet-5-5', 40]] as [$in, $out, $model, $daysAgo]) {
+        foreach ([[1000, 500, 'gemini-4-neon', 0], [2000, 1000, 'gemini-4-carbon', 1], [400, 100, 'gemini-4-neon', 40]] as [$in, $out, $model, $daysAgo]) {
             $run = AiRun::withoutGlobalScopes()->create([
                 'organization_id' => $this->org->id, 'type' => 'plan_generation', 'agent_id' => $agent->id, 'model' => $model,
                 'status' => 'succeeded', 'input_tokens' => $in, 'output_tokens' => $out,
@@ -29,14 +29,14 @@ class UsageReportAndDemoTest extends TestCase
             $run->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
         }
 
-        // sonnet: 1000*2 + 500*10 = 7000/1e6 = 0.007; opus: 2000*4 + 1000*20 = 28000/1e6 = 0.028 → 0.035 (run 40 ngày trước bị loại)
+        // 4-neon: 1000*3 + 500*15 = 10500/1e6 = 0.0105; 4-carbon: 2000*4 + 1000*20 = 28000/1e6 = 0.028 → 0.0385 (run 40 ngày trước bị loại)
         $res = $this->actingAs($this->users['manager'])->get('/reports/usage?preset=30d')->assertOk();
-        $res->assertSee('$0,0350')->assertSee('claude-opus-5-5')->assertSee('4,5K'); // token: 1500 + 3000
+        $res->assertSee('$0,0385')->assertSee('gemini-4-carbon')->assertSee('4,5K'); // token: 1500 + 3000
         $res->assertSee('href="'.url('/campaigns').'"', false)->assertDontSee('/api/v1/campaigns'); // menu không trỏ nhầm sang API
         $this->actingAs($this->users['manager'])->get('/reports/usage?from=2000-01-01&to=2000-01-31')->assertOk();
 
         $csv = $this->actingAs($this->users['auditor'])->get('/reports/usage/export?preset=90d')->assertOk();
-        $this->assertStringContainsString('claude-opus-5-5', $csv->streamedContent());
+        $this->assertStringContainsString('gemini-4-carbon', $csv->streamedContent());
         $this->assertSame(4, substr_count(trim($csv->streamedContent()), "\n") + 1); // tiêu đề + 3 dòng
 
         $this->actingAs($this->users['marketer'])->get('/reports/usage')->assertForbidden();

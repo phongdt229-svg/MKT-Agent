@@ -12,10 +12,10 @@
             <select id="type" name="type">
                 @foreach(config('ai.provider_types') as $k => $v)<option value="{{ $k }}" @selected(old('type', $provider->type) === $k)>{{ $v }}</option>@endforeach
             </select></div>
-        <div class="field"><label for="base_url">Base URL</label><input id="base_url" type="url" name="base_url" value="{{ old('base_url', $provider->base_url) }}" placeholder="để trống với Anthropic">
-            <div class="hint">Bắt buộc với OpenAI-compatible (vd: https://api.example.com/v1). Để trống với Anthropic và Google Gemini.</div></div>
+        <div class="field"><label for="base_url">Base URL</label><input id="base_url" type="url" name="base_url" value="{{ old('base_url', $provider->base_url) }}" placeholder="để trống">
+            <div class="hint">Để trống để dùng cổng mặc định của Google Gemini.</div></div>
         <div class="field"><label for="default_model">Model mặc định *</label><input id="default_model" type="text" name="default_model" value="{{ old('default_model', $provider->default_model) }}" required>
-            <div class="hint">Claude: claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5 · Gemini: gemini-4-hydrogen, gemini-4-neon, gemini-4-carbon, gemini-3.8-flash, gemini-3.5-flash-lite</div></div>
+            <div class="hint">Gemini: gemini-4-hydrogen, gemini-4-neon, gemini-4-carbon, gemini-3.8-flash, gemini-3.5-flash-lite</div></div>
         <div class="field"><label for="models">Model khác được phép</label><input id="models" type="text" name="models" value="{{ old('models', implode(', ', $provider->models ?? [])) }}"></div>
         <div class="field"><label for="timeout_seconds">Timeout (giây)</label><input id="timeout_seconds" type="number" min="5" max="900" name="timeout_seconds" value="{{ old('timeout_seconds', $provider->timeout_seconds) }}"></div>
     </div>

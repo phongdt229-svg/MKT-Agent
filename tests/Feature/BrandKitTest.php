@@ -88,6 +88,26 @@ class BrandKitTest extends TestCase
         $this->assertStringContainsString('HỒ SƠ THƯƠNG HIỆU', ScriptPrompt::prompt($video, null, null));
     }
 
+    /** Hồ sơ thương hiệu chỉ là mặc định: video cho quán khác phải viết đúng quán đó (lỗi: brief cà phê nhưng AI viết ShopNhanh). */
+    public function test_request_and_fanpage_outrank_default_brand_profile(): void
+    {
+        $this->seedBrand();
+        $page = SocialAccount::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'platform' => 'facebook', 'page_id' => 'cafe', 'name' => 'Cà phê Góc Phố (giả lập)',
+            'mode' => 'mock', 'enabled' => true, 'created_by' => $this->users['admin']->id,
+        ]);
+        $video = VideoProject::withoutGlobalScopes()->create([
+            'organization_id' => $this->org->id, 'title' => 'Cà phê sữa đá', 'brief' => 'Quảng cáo cà phê sữa đá', 'duration_seconds' => 10,
+            'aspect_ratio' => '16:9', 'status' => 'draft', 'requested_by' => $this->users['marketer']->id, 'social_account_id' => $page->id,
+        ]);
+        $prompt = ScriptPrompt::prompt($video, null, null);
+
+        $this->assertStringContainsString('Fanpage sẽ đăng: Cà phê Góc Phố', $prompt);
+        $this->assertStringNotContainsString('(giả lập)', $prompt);
+        $this->assertStringContainsString('thương hiệu MẶC ĐỊNH', $prompt);
+        $this->assertStringContainsString('ĐÚNG sản phẩm / thương hiệu nêu trong tiêu đề và brief', $prompt);
+    }
+
     public function test_check_flags_banned_words_unknown_prices_and_percents(): void
     {
         $this->seedBrand();

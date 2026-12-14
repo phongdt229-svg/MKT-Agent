@@ -12,7 +12,7 @@ Stack: Laravel 12 (PHP 8.2), MySQL, Blade (không cần build frontend), Sanctum
 | 1. Nền tảng | Đăng nhập, 6 vai trò RBAC ([config/rbac.php](config/rbac.php)), cô lập dữ liệu theo tổ chức, Audit Log, request ID |
 | 2. Campaign | CRUD chiến dịch, lọc/tìm kiếm, lưu trữ (không xóa cứng) |
 | 3. Task Management | TSK-01→10: tạo/sửa, phân công cho người hoặc Agent, ưu tiên, máy trạng thái, deadline, ước lượng, kết quả bàn giao, lịch sử thay đổi, bình luận, lọc, danh sách và Kanban |
-| 4. Provider & Agent | Provider adapter (Anthropic qua SDK chính thức, OpenAI-compatible, Mock), API key mã hóa, kiểm tra kết nối, Agent Registry có phiên bản cấu hình, 9 Agent khởi điểm |
+| 4. Provider & Agent | Provider adapter (Google Gemini, Mock để demo / kiểm thử), API key mã hóa, kiểm tra kết nối, Agent Registry có phiên bản cấu hình, 9 Agent khởi điểm |
 | 5. AI Manager & Approval | Nhập mục tiêu → AI Run chạy nền → kế hoạch có cấu trúc (PLAN §6.4) → chờ duyệt → Phê duyệt / Từ chối / Yêu cầu chỉnh sửa / Nhận xét; sửa tay tạo phiên bản mới; chỉ đề xuất được duyệt mới tạo nhiệm vụ (một lần duy nhất) |
 
 Ngoài phạm vi (theo PLAN §1.2): tự đăng bài, tự chạy quảng cáo, tự gửi email hàng loạt, Agent tự thực thi nhiệm vụ.
@@ -62,15 +62,15 @@ Trên server thay `schedule:work` bằng cron mỗi phút: `* * * * * cd /path/t
 Luồng demo: đăng nhập `marketer` → **AI Manager** → gửi mục tiêu → đăng nhập `reviewer` → **Phê duyệt** → nhiệm vụ xuất hiện trong **Nhiệm vụ / Kanban**.
 Người tạo đề xuất không thể tự phê duyệt đề xuất của mình.
 
-### Dùng Claude thật
+### Dùng Gemini thật
 
-Mặc định mọi Agent dùng **Mock Provider** (không gọi mạng) để chạy được ngay. Để dùng Claude:
+Mặc định Agent dùng **Mock Provider** (không gọi mạng) để chạy được ngay. Để dùng Gemini:
 
-1. Đăng nhập `admin` → **AI Provider** → sửa "Anthropic Claude", nhập API key, bật → **Kiểm tra**.
-   (Hoặc đặt `ANTHROPIC_API_KEY` trong `.env` trước khi seed.)
-2. **Agent Registry** → mở `AI Manager` → chọn Provider "Anthropic Claude".
+1. Đặt `GEMINI_API_KEY` trong `.env` (chung key với làm phim), chạy `php artisan config:clear`.
+2. Đăng nhập `admin` → **AI Provider** → bật "Google Gemini" → **Kiểm tra**.
+3. **Agent AI** → mở từng Agent → chọn Provider "Google Gemini".
 
-Model mặc định `claude-opus-5-5`. Adapter ([app/Services/Ai/Adapters/AnthropicAdapter.php](app/Services/Ai/Adapters/AnthropicAdapter.php)) dùng SDK `anthropic-ai/sdk`, bật **server-side fallback** (`fallbacks: "default"`) để khi model từ chối yêu cầu, API tự chuyển sang model dự phòng; vẫn xử lý `stop_reason: refusal` nếu cả chuỗi đều từ chối.
+Model mặc định `gemini-3.5-flash-lite` (rẻ). Adapter: [app/Services/Ai/Adapters/GeminiAdapter.php](app/Services/Ai/Adapters/GeminiAdapter.php).
 
 ## API
 
@@ -138,7 +138,7 @@ php artisan db:seed --class=DemoDataSeeder   # thêm dữ liệu mẫu (chạy l
 php artisan demo:reset                        # XÓA SẠCH DB rồi tạo lại toàn bộ dữ liệu mẫu (có hỏi xác nhận)
 ```
 
-Dữ liệu mẫu bao phủ mọi chức năng: 3 chiến dịch, nhiệm vụ ở mọi trạng thái (kèm bình luận, lịch sử, nhiệm vụ con), kế hoạch AI ở mọi trạng thái, video ở mọi trạng thái, 3 fanpage giả lập, Agent bật/tắt + lịch sử phiên bản, Provider (Mock, Claude, Ollama), ~35 ngày lịch sử AI Run có token & chi phí, Audit Log và một tài khoản bị khóa (`nghiviec@example.com`).
+Dữ liệu mẫu bao phủ mọi chức năng: 3 chiến dịch, nhiệm vụ ở mọi trạng thái (kèm bình luận, lịch sử, nhiệm vụ con), kế hoạch AI ở mọi trạng thái, video ở mọi trạng thái, 3 fanpage giả lập, Agent bật/tắt + lịch sử phiên bản, Provider (Mock, Google Gemini), ~35 ngày lịch sử AI Run có token & chi phí, Audit Log và một tài khoản bị khóa (`nghiviec@example.com`).
 Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD`.
 
 ## Báo cáo token & chi phí
@@ -174,25 +174,6 @@ Video được tạo bằng mô hình `gemini-omni-1.2-flash` của Gemini API. 
 6. Nếu lỗi giữa chừng, bấm **Làm lại phim** để làm tiếp từ cảnh bị lỗi. Các cảnh đã xong sẽ không bị tạo lại nên không tốn thêm tiền.
 7. Video vẫn phải được duyệt rồi mới đăng lên fanpage.
 8. Khi đăng lên fanpage thật, app **upload trực tiếp file** lên `graph-video.facebook.com`, nên đăng được ngay cả khi app chạy ở localhost. File tối đa 1 GB. Video nằm ở URL công khai bên ngoài thì vẫn gửi bằng `file_url`.
-
-## Làm phim AI bằng Magic Hour (credit miễn phí, đăng ký được từ Việt Nam)
-
-1. Đăng ký bằng email tại [magichour.ai/developer](https://magichour.ai/developer) (không cần thẻ), tạo API key.
-2. Dán vào `.env`: `MAGICHOUR_API_KEY=...`, đổi `VIDEO_PROVIDER=magichour`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
-3. Gói Free chỉ dùng `ltx-2.5`, `minimax-h3` hoặc `wan-2.2` ở **480p**. Giá 24 credit/giây, nên video **10 giây = 240 credit**. Số credit được tặng xem trong tài khoản Magic Hour.
-4. `MAGICHOUR_VIDEO_MAX_CREDITS` (mặc định 600) chặn video tốn quá nhiều credit. Nếu hết credit, app báo rõ còn bao nhiêu credit và cần bao nhiêu. Yêu cầu bị từ chối thì không bị trừ credit.
-5. Mỗi cảnh gửi kèm `Idempotency-Key`, nên gửi lại sau lỗi mạng không bị trừ credit hai lần. Cảnh lỗi được Magic Hour hoàn credit.
-6. ltx-2.5 có âm thanh; app nhờ mô hình đọc lời thoại tiếng Việt, nhưng chất lượng giọng không bằng Gemini.
-
-## Làm phim AI miễn phí bằng Zhipu CogVideoX-Flash (để thử)
-
-Mô hình `cogvideox-flash` của Zhipu AI cho tạo video miễn phí qua API. Chất lượng thấp hơn Gemini, mỗi cảnh chỉ khoảng 5–6 giây và **không có giọng đọc**.
-
-1. Đăng ký tại [open.bigmodel.cn](https://open.bigmodel.cn) (bản quốc tế: [z.ai](https://z.ai), khi đó đặt `ZHIPU_BASE_URL=https://api.z.ai/api/paas/v4`), tạo API key.
-2. Dán vào `.env`: `ZHIPU_API_KEY=...`, đổi `VIDEO_PROVIDER=zhipu`, chạy `php artisan config:clear` rồi khởi động lại queue worker.
-3. Để thử nhanh, tạo video **10 giây** (kịch bản chỉ 1 cảnh). Video dài hơn được làm theo từng cảnh rồi ghép bằng ffmpeg giống Gemini.
-4. Nếu gói miễn phí báo quá tải (429), app tự chờ rồi gửi lại. Cảnh bị bộ lọc nội dung chặn thì sửa `video_prompt` của cảnh và bấm **Làm lại phim**.
-5. Video miễn phí thường chỉ được dùng thử, không dùng cho mục đích thương mại. Đọc điều khoản của Zhipu trước khi đăng lên fanpage thật.
 
 ## Thông báo, lịch nội dung, hẹn giờ đăng, ngân sách AI
 

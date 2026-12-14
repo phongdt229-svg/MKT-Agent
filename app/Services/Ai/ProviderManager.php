@@ -5,10 +5,8 @@ namespace App\Services\Ai;
 use App\Models\AiRun;
 
 use App\Models\AiProvider;
-use App\Services\Ai\Adapters\AnthropicAdapter;
 use App\Services\Ai\Adapters\GeminiAdapter;
 use App\Services\Ai\Adapters\MockAdapter;
-use App\Services\Ai\Adapters\OpenAiCompatibleAdapter;
 use App\Services\Ai\Adapters\ProviderAdapter;
 use App\Services\AuditLogger;
 
@@ -17,8 +15,6 @@ class ProviderManager
     public function adapterFor(AiProvider $provider): ProviderAdapter
     {
         return match ($provider->type) {
-            'anthropic' => app(AnthropicAdapter::class),
-            'openai_compatible' => app(OpenAiCompatibleAdapter::class),
             'gemini' => app(GeminiAdapter::class),
             'mock' => app(MockAdapter::class),
             default => throw new ProviderException("Loại provider không được hỗ trợ: {$provider->type}", 'UNSUPPORTED_PROVIDER'),

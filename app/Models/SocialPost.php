@@ -116,9 +116,9 @@ class SocialPost extends Model
         return $this->status === 'publishing' || $this->ai_status === 'running';
     }
 
-    /** Nội dung đầy đủ khi đăng: caption + hashtag. */
+    /** Nội dung đầy đủ khi đăng: caption + hashtag (không lặp hashtag đã có trong caption). */
     public function fullMessage(): string
     {
-        return trim(trim((string) $this->message)."\n\n".implode(' ', $this->hashtags ?? []));
+        return \App\Support\Hashtags::append($this->message, $this->hashtags);
     }
 }

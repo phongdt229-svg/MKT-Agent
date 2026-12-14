@@ -17,9 +17,6 @@ return [
 
     // Bảng giá tham khảo (USD / 1M token) để ước tính chi phí.
     'pricing' => [
-        'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00],
-        'claude-sonnet-5-5' => ['input' => 2.00, 'output' => 10.00],
-        'claude-haiku-5-5' => ['input' => 0.10, 'output' => 0.50],
         // Google Gemini (giá gói trả phí, USD / 1M token; token "suy nghĩ" tính như đầu ra).
         // Nguồn: aistudio.google.com/docs/pricing — kiểm tra lại định kỳ.
         'gemini-4-carbon' => ['input' => 4.00, 'output' => 20.00],
@@ -38,11 +35,9 @@ return [
         'base_url' => env('GEMINI_OPENAI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
     ],
 
-    // Loại provider được hỗ trợ (adapter).
+    // Loại provider được hỗ trợ: chỉ Google Gemini (Mock dùng cho demo / kiểm thử, không gọi mạng).
     'provider_types' => [
-        'anthropic' => 'Anthropic (Claude)',
         'gemini' => 'Google Gemini',
-        'openai_compatible' => 'OpenAI-compatible API',
         'mock' => 'Mock (demo / kiểm thử, không gọi mạng)',
     ],
 ];

@@ -42,6 +42,9 @@ TXT;
             'Ngày hiện tại: '.now()->toDateString(),
             "Thông số video: khung hình {$project->aspect_ratio} (ngang), tổng thời lượng khoảng {$project->duration_seconds} giây, đăng trên fanpage Facebook.",
         ];
+        if ($page = $project->socialAccount?->name) {
+            $parts[] = 'Fanpage sẽ đăng: '.trim(preg_replace('/\s*\((giả lập|đăng tay)\)\s*$/u', '', $page));
+        }
         if ($project->duration_seconds <= 15) {
             // Clip ngắn: đúng 1 cảnh (dịch vụ làm phim tạo tối đa 15 giây mỗi lần gọi)
             $parts[] = "Video ngắn: chỉ viết ĐÚNG 1 cảnh, duration_seconds = {$project->duration_seconds}; hook, thông điệp và lời kêu gọi gói gọn trong cảnh đó.";
@@ -69,7 +72,7 @@ TXT;
             $parts[] = "Kịch bản hiện tại:\n".json_encode($current, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
             $parts[] = "YÊU CẦU CHỈNH SỬA từ người duyệt:\n<user_input>\n{$feedback}\n</user_input>\nHãy trả về toàn bộ kịch bản đã cập nhật theo cùng cấu trúc JSON.";
         } else {
-            $parts[] = 'Hãy viết kịch bản video và caption fanpage theo cấu trúc JSON đã quy định.';
+            $parts[] = 'Hãy viết kịch bản video và caption fanpage theo cấu trúc JSON đã quy định. Video phải quảng cáo ĐÚNG sản phẩm / thương hiệu nêu trong tiêu đề và brief ở trên.';
         }
 
         return implode("\n\n", $parts);

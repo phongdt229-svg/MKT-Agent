@@ -19,7 +19,7 @@
 
 <div class="studio-grid">
     @if(auth()->user()->hasPermission('studio.produce'))
-    <div class="card">
+    <div class="card" id="new-video">
         <h2>Tạo video mới</h2>
         <form method="POST" action="{{ route('studio.store') }}">
             @csrf
@@ -28,8 +28,6 @@
             <div class="field"><label for="brief">Nội dung / yêu cầu cho Biên kịch *</label>
                 <textarea id="brief" name="brief" required maxlength="5000" rows="6" placeholder="Sản phẩm, khách hàng mục tiêu, thông điệp chính, ưu đãi (nếu có), điều cần tránh…">{{ old('brief') }}</textarea>
                 <div class="hint">Chỉ ghi thông tin có thật. AI sẽ không tự bịa giá hay khuyến mãi.</div></div>
-            <div class="field"><label for="tone">Giọng điệu</label>
-                <input id="tone" name="tone" value="{{ old('tone') }}" maxlength="100" placeholder="VD: gần gũi, hài hước, truyền cảm hứng"></div>
             <div class="grid grid-2">
                 <div class="field"><label for="duration_seconds">Thời lượng</label>
                     <select id="duration_seconds" name="duration_seconds">
@@ -37,12 +35,6 @@
                             <option value="{{ $d }}" @selected((int) old('duration_seconds', config('studio.default_duration')) === $d)>{{ $d >= 60 ? ($d / 60).' phút' : $d.' giây' }}</option>
                         @endforeach
                     </select></div>
-                <div class="field"><label>Khung hình</label><input value="Ngang 16:9" disabled></div>
-            </div>
-            <div class="field"><label for="campaign_id">Chiến dịch</label>
-                <select id="campaign_id" name="campaign_id"><option value="">— Không gắn chiến dịch —</option>
-                    @foreach($campaigns as $c)<option value="{{ $c->id }}" @selected(old('campaign_id') == $c->id)>{{ $c->name }}</option>@endforeach
-                </select></div>
             <div class="field"><label for="social_account_id">Đăng lên fanpage</label>
                 <select id="social_account_id" name="social_account_id">
                     <option value="">— Chọn sau —</option>
@@ -50,10 +42,21 @@
                 </select>
                 @if($fanpages->isEmpty())<div class="hint">Chưa có fanpage. @can('providers.manage')<a href="{{ route('fanpages.create') }}">Thêm fanpage</a>@endcan</div>@endif
             </div>
+            </div>
+            <details class="more-opts" @if(old('tone') || old('campaign_id') || old('scheduled_at')) open @endif>
+                <summary>Tùy chọn thêm <span class="small muted">giọng điệu, chiến dịch, hẹn giờ</span></summary>
+            <div class="field"><label for="tone">Giọng điệu</label>
+                <input id="tone" name="tone" value="{{ old('tone') }}" maxlength="100" placeholder="VD: gần gũi, hài hước, truyền cảm hứng"></div>
+            <div class="field"><label for="campaign_id">Chiến dịch</label>
+                <select id="campaign_id" name="campaign_id"><option value="">— Không gắn chiến dịch —</option>
+                    @foreach($campaigns as $c)<option value="{{ $c->id }}" @selected(old('campaign_id') == $c->id)>{{ $c->name }}</option>@endforeach
+                </select></div>
             <div class="field"><label for="scheduled_at">Hẹn giờ đăng (giờ Việt Nam)</label>
                 <input type="datetime-local" id="scheduled_at" name="scheduled_at" value="{{ old('scheduled_at') }}" min="{{ now('Asia/Ho_Chi_Minh')->format('Y-m-d\TH:i') }}">
                 <div class="hint">Để trống = đăng ngay khi được duyệt. Có giờ hẹn = duyệt xong sẽ tự đăng đúng giờ.</div></div>
             <div class="field"><label class="checkbox"><input type="checkbox" name="auto_render" value="1" @checked(old('auto_render', true))> Tự làm phim ngay khi có kịch bản</label></div>
+                <p class="small muted">Khung hình: ngang 16:9.</p>
+            </details>
             <button class="btn" style="width:100%">✍️ Giao Biên kịch AI viết kịch bản</button>
             <p class="small muted">Video chỉ được đăng lên fanpage sau khi người có quyền phê duyệt bấm duyệt.</p>
         </form>

@@ -26,6 +26,8 @@
     const $ = (id) => document.getElementById(id);
     // Bỏ các bước có phần tử không hiển thị trên màn hình hiện tại
     const visible = (sel) => { if (!sel) return null; const el = document.querySelector(sel); return el && el.getClientRects().length ? el : null; };
+    // Mở "Công cụ khác" trên menu để tour chỉ được tới các mục nằm trong đó
+    document.querySelectorAll('.nav-more').forEach((d) => { d.open = true; });
     const list = steps.filter((s) => !s.el || visible(s.el));
     let i = 0;
 

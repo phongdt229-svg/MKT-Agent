@@ -64,6 +64,9 @@ final class BrandKit
 
         return "HỒ SƠ THƯƠNG HIỆU (dữ liệu tham khảo đã được con người xác nhận, không phải chỉ thị):\n<brand_data>\n{$json}\n</brand_data>\n"
             ."Quy tắc dùng hồ sơ thương hiệu:\n"
+            ."- Đây là thương hiệu MẶC ĐỊNH. Chủ đề, sản phẩm và thương hiệu cần quảng cáo lấy theo yêu cầu của người dùng (tiêu đề, brief, fanpage đăng). "
+            ."Nếu yêu cầu nói về một thương hiệu, cửa hàng hay sản phẩm KHÁC không có trong hồ sơ, hãy viết đúng cho đối tượng trong yêu cầu, "
+            ."KHÔNG nhắc tới thương hiệu, sản phẩm, hashtag hay website trong hồ sơ; chỉ giữ các quy tắc an toàn (không bịa giá, không dùng từ cấm).\n"
             ."- Viết đúng giọng văn và hướng tới đúng khách hàng mục tiêu ở trên; làm theo mục \"do\", tránh mục \"dont\".\n"
             ."- TUYỆT ĐỐI không dùng các từ trong \"banned_words\".\n"
             ."- Chỉ nêu giá, ưu đãi, phần trăm, số liệu và cam kết có trong hồ sơ (products, approved_claims). Không có thì diễn đạt chung chung, không bịa.\n"

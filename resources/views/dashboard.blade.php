@@ -1,12 +1,26 @@
 @extends('layouts.app')
 @section('title', 'Dashboard')
 @section('content')
+@php($u = auth()->user())
 <div class="page-head">
-    <div><h1>Xin chào, {{ auth()->user()->name }}</h1><p class="muted">Tổng quan hoạt động Marketing</p></div>
-    <div class="actions">
-        @can('ai.plan')<a class="btn" href="{{ route('ai.index') }}">✨ Lập kế hoạch với AI</a>@endcan
-        @can('tasks.manage')<a class="btn btn-secondary" href="{{ route('tasks.create') }}">+ Nhiệm vụ</a>@endcan
-    </div>
+    <div><h1>Xin chào, {{ $u->name }} 👋</h1><p class="muted">Bạn muốn làm gì hôm nay?</p></div>
+</div>
+
+<div class="quick-actions">
+    @can('studio.produce')
+        <a class="qa-card" href="{{ route('studio.index') }}#new-video"><span class="qa-ic">🎬</span><span><b>Làm video quảng cáo</b><span class="small">AI viết kịch bản và làm phim</span></span></a>
+        <a class="qa-card" href="{{ route('posts.index') }}#new-post"><span class="qa-ic">📝</span><span><b>Đăng bài ảnh / chữ</b><span class="small">AI gợi ý 3 caption để chọn</span></span></a>
+    @endcan
+    @if($pendingApprovals !== null)
+        <a @class(['qa-card', 'qa-alert' => $pendingApprovals > 0]) href="{{ route('approvals.index') }}"><span class="qa-ic">✅</span><span><b>{{ $pendingApprovals > 0 ? $pendingApprovals.' mục chờ duyệt' : 'Không có gì chờ duyệt' }}</b><span class="small">Duyệt trước khi đăng thật</span></span></a>
+    @endif
+    @if($u->hasPermission('reports.view') || $u->hasPermission('studio.produce') || $u->hasPermission('approvals.decide'))
+        <a class="qa-card" href="{{ route('reports.performance') }}"><span class="qa-ic">📈</span><span><b>Xem hiệu quả</b><span class="small">Lượt xem, tương tác bài đã đăng</span></span></a>
+    @endif
+    @if(! $u->hasPermission('studio.produce'))
+        @can('ai.plan')<a class="qa-card" href="{{ route('ai.index') }}"><span class="qa-ic">✨</span><span><b>Lập kế hoạch với AI</b><span class="small">Nhập mục tiêu, AI chia việc</span></span></a>@endcan
+        <a class="qa-card" href="{{ route('tasks.index') }}"><span class="qa-ic">📋</span><span><b>Việc của tôi</b><span class="small">{{ $openTasks }} nhiệm vụ đang mở</span></span></a>
+    @endif
 </div>
 
 @if(\App\Support\UserGuide::showChecklist(auth()->user()))
@@ -16,15 +30,21 @@
         <div class="help-head">
             <div>
                 <h2>{{ $onbDone === count($onb) ? '🎉 Bạn đã làm quen xong!' : '🧭 Bắt đầu nhanh' }} <span class="small muted">{{ $onbDone }}/{{ count($onb) }} việc</span></h2>
-                <p class="small muted">{{ $onbDone === count($onb) ? 'Bạn đã thử hết các tính năng chính dành cho vai trò của mình.' : 'Vài việc nên thử trong ngày đầu — tự đánh dấu khi bạn làm xong.' }}
-                    Xem thêm <a href="{{ route('help') }}">Hướng dẫn sử dụng</a>.</p>
+                <p class="small muted">{{ $onbDone === count($onb) ? 'Bạn đã thử hết các tính năng chính dành cho vai trò của mình.' : 'Việc nên làm tiếp:' }}</p>
             </div>
             <div class="actions">
                 <a class="btn btn-secondary btn-sm" href="{{ route('dashboard', ['tour' => 1]) }}">▶ Tour 1 phút</a>
                 <form method="POST" action="{{ route('onboarding.checklist') }}">@csrf <input type="hidden" name="show" value="0"><button class="btn btn-secondary btn-sm" title="Ẩn khung này (bật lại trong Hướng dẫn sử dụng)">Ẩn</button></form>
             </div>
         </div>
-        @include('partials.onboarding_list', ['items' => $onb])
+        @php($onbNext = collect($onb)->where('done', false)->take(3))
+        @if($onbNext->isNotEmpty())
+            <div class="onb-next">@foreach($onbNext as $it)<a href="{{ $it['url'] }}"><span>{{ $it['title'] }} →</span></a>@endforeach</div>
+        @endif
+        <details class="more-opts" style="margin-top:12px">
+            <summary>Xem tất cả {{ count($onb) }} việc</summary>
+            @include('partials.onboarding_list', ['items' => $onb])
+        </details>
     </div>
 @endif
 

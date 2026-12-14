@@ -27,7 +27,7 @@ class ProviderAgentTest extends TestCase
     {
         Sanctum::actingAs($this->users['admin']);
         $res = $this->postJson('/api/v1/providers', [
-            'name' => 'Claude', 'type' => 'anthropic', 'default_model' => 'claude-opus-5-5', 'api_key' => self::SECRET,
+            'name' => 'Gemini', 'type' => 'gemini', 'default_model' => 'gemini-3.5-flash-lite', 'api_key' => self::SECRET,
         ])->assertCreated();
 
         $this->assertStringNotContainsString(self::SECRET, $res->getContent());
@@ -46,10 +46,10 @@ class ProviderAgentTest extends TestCase
     {
         Sanctum::actingAs($this->users['admin']);
         $id = $this->postJson('/api/v1/providers', [
-            'name' => 'Claude', 'type' => 'anthropic', 'default_model' => 'claude-opus-5-5', 'api_key' => self::SECRET,
+            'name' => 'Gemini', 'type' => 'gemini', 'default_model' => 'gemini-3.5-flash-lite', 'api_key' => self::SECRET,
         ])->json('data.id');
 
-        $this->patchJson("/api/v1/providers/{$id}", ['name' => 'Claude 2', 'api_key' => ''])->assertOk();
+        $this->patchJson("/api/v1/providers/{$id}", ['name' => 'Gemini 2', 'api_key' => ''])->assertOk();
         $this->assertSame(self::SECRET, AiProvider::withoutGlobalScopes()->find($id)->api_key);
     }
 
@@ -78,8 +78,9 @@ class ProviderAgentTest extends TestCase
         $this->postJson("/api/v1/providers/{$this->mockProvider->id}/test")->assertOk()->assertJsonPath('data.ok', true);
         $this->assertSame('ok', $this->mockProvider->fresh()->last_check_status);
 
+        config(['ai.gemini.api_key' => null]); // không dùng key thật trong .env
         $noKey = AiProvider::withoutGlobalScopes()->create([
-            'organization_id' => $this->org->id, 'name' => 'NoKey', 'type' => 'anthropic', 'default_model' => 'claude-opus-5-5',
+            'organization_id' => $this->org->id, 'name' => 'NoKey', 'type' => 'gemini', 'default_model' => 'gemini-3.5-flash-lite',
         ]);
         $this->postJson("/api/v1/providers/{$noKey->id}/test")->assertOk()->assertJsonPath('data.ok', false);
         $this->assertSame('failed', $noKey->fresh()->last_check_status);
