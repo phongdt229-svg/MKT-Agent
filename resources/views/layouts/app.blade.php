@@ -45,6 +45,7 @@
 
             <div class="section">Chuẩn bị</div>
             <a href="{{ route('brand.index') }}" data-tour="brand" @class(['active' => request()->routeIs('brand.*')])><span class="ni">🏷️</span>Thương hiệu</a>
+            <a href="{{ route('knowledge.index') }}" @class(['active' => request()->routeIs('knowledge.*')])><span class="ni">📚</span>Kho kiến thức</a>
             <a href="{{ route('media.index') }}" data-tour="media" @class(['active' => request()->routeIs('media.*')])><span class="ni">🖼️</span>Thư viện file</a>
             @if($canStudio)
                 @can('providers.view')

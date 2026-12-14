@@ -145,6 +145,17 @@ Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMA
 
 Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
 
+## Kho kiến thức, mẫu video, tạo hàng loạt, ước tính chi phí
+
+- **Kho kiến thức** (`/knowledge`): dán hoặc tải file .txt / .md / .csv (FAQ, chính sách, mô tả sản phẩm, bảng giá). Khi viết kịch bản, caption, kế hoạch hay làm nhiệm vụ, app tự chọn tối đa 4 tài liệu liên quan nhất theo từ khóa trong tiêu đề / brief (không gọi AI, tối đa ~6.000 ký tự) và gửi kèm prompt. Ô "Thử tra cứu" cho xem trước AI sẽ nhận tài liệu nào.
+- **Mẫu video**: lưu brief, thời lượng, fanpage, giọng điệu để chọn lại ở form tạo video (nút "Lưu làm mẫu" trên trang video hoặc ở trang tạo hàng loạt).
+- **Tạo nhiều video** (`/studio/bulk`): mỗi dòng `Tên video | nội dung riêng`, tối đa 20 video / lần; xem trước số lượt AI, chi phí và lịch đăng (cách nhau N giờ) rồi mới xác nhận. Mặc định không tự làm phim để tránh tốn tiền cho kịch bản chưa ưng.
+- **Ước tính chi phí** (`/cost-estimate`): số video × (token viết kịch bản + tiền làm phim theo giây). Khi có từ 3 lần AI viết thật trở lên, số token được hiệu chỉnh theo dữ liệu thật 90 ngày.
+
+## Triển khai lên server & sao lưu
+
+Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): cấu hình `.env` production, Supervisor cho queue worker / bộ lập lịch ([deploy/supervisor/mkt-agent.conf](deploy/supervisor/mkt-agent.conf)), email SMTP, sao lưu `php artisan db:backup` (tự chạy mỗi ngày, giữ 14 bản).
+
 ## Agent thực hiện nhiệm vụ (Giai đoạn 6)
 
 - Ở trang nhiệm vụ đã giao cho Agent, bấm **▶ Giao Agent thực hiện**. Agent tạo một **bản nháp kết quả** (Markdown, có phiên bản v1, v2, …), rồi nhiệm vụ chuyển sang *Chờ kiểm tra*.

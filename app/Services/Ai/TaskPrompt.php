@@ -44,6 +44,9 @@ TXT;
         if ($brand = \App\Support\BrandKit::context($task->organization_id)) {
             $parts[] = $brand;
         }
+        if ($knowledge = \App\Support\Knowledge::context($task->organization_id, $task->title.' '.$task->description, true)) {
+            $parts[] = $knowledge;
+        }
 
         $campaign = $task->campaign_id ? Campaign::withoutGlobalScopes()->find($task->campaign_id) : null;
         if ($campaign) {

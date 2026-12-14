@@ -51,6 +51,9 @@ TXT;
         if ($brand = BrandKit::context($post->organization_id)) {
             $parts[] = $brand;
         }
+        if ($knowledge = \App\Support\Knowledge::context($post->organization_id, $post->title.' '.$post->brief.' '.$post->message, true)) {
+            $parts[] = $knowledge;
+        }
         if ($campaign) {
             $parts[] = "Chiến dịch liên quan:\n".json_encode([
                 'name' => $campaign->name, 'objective' => $campaign->objective, 'target_audience' => $campaign->target_audience,

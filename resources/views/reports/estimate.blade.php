@@ -100,6 +100,30 @@
     @endif
 </div>
 
+<div class="card">
+    <h2>Ước tính so với thực tế</h2>
+    <ul class="small" style="margin:0;padding-left:18px">
+        <li>Token viết kịch bản:
+            @if($r['calibrated_runs'] > 0)
+                đang dùng <strong>số đo thật</strong> từ {{ $r['calibrated_runs'] }} lần {{ $r['model'] }} viết kịch bản trong 90 ngày
+                (≈ {{ $num($r['input_tokens']) }} token vào, {{ $num($r['per_scene_tokens']) }} token ra mỗi cảnh).
+            @else
+                chưa đủ {{ \App\Support\CostEstimator::MIN_CALIBRATION_RUNS }} lần {{ $r['model'] }} viết thật trong 90 ngày nên đang dùng số mặc định
+                ({{ $num(\App\Support\CostEstimator::INPUT_TOKENS_BASE) }} token vào, {{ \App\Support\CostEstimator::OUTPUT_TOKENS_PER_SCENE }} token ra mỗi cảnh). Ước tính sẽ tự sát hơn khi có thêm dữ liệu.
+            @endif</li>
+        <li>Làm phim:
+            @if($actualRates)
+                 90 ngày qua đã làm
+                @foreach($actualRates as $res => $a)
+                    {{ $res }} {{ $dur($a['seconds']) }} ({{ $a['clips'] }} cảnh, {{ $usd($a['cost']) }}){{ $loop->last ? '.' : ',' }}
+                @endforeach
+            @else
+                chưa làm phim Gemini lần nào trong 90 ngày.
+            @endif
+            Tiền làm phim được tính theo bảng giá cấu hình, nên thỉnh thoảng hãy đối chiếu với hóa đơn thật trong Google AI Studio (Billing) và sửa <code>usd_per_second</code> trong <code>config/studio.php</code> nếu lệch.</li>
+    </ul>
+</div>
+
 @if($budget['limit'] > 0)
     <div class="card">
         <h2>So với ngân sách tháng này</h2>
@@ -112,7 +136,7 @@
     </div>
 @endif
 
-<p class="small muted">Đây là số <strong>ước tính</strong>. Token kịch bản dựa trên độ dài trung bình (phần cố định + khoảng {{ \App\Support\CostEstimator::OUTPUT_TOKENS_PER_SCENE }} token ra mỗi cảnh); giá lấy từ <code>config/ai.php</code> và <code>config/studio.php</code>, cần đối chiếu định kỳ với bảng giá Google. Tỷ giá 1 USD = {{ $num($rate) }} ₫. Chi phí thật của từng video xem ở trang Token &amp; chi phí.</p>
+<p class="small muted">Đây là số <strong>ước tính</strong>. Giá lấy từ <code>config/ai.php</code> và <code>config/studio.php</code>, cần đối chiếu định kỳ với bảng giá Google. Tỷ giá 1 USD = {{ $num($rate) }} ₫. Chi phí thật của từng video xem ở trang Token &amp; chi phí.</p>
 
 <script>
 document.querySelectorAll('#estimate-form select').forEach((el) => el.addEventListener('change', () => el.form.requestSubmit()));

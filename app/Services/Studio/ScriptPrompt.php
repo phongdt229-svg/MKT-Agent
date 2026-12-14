@@ -52,6 +52,9 @@ TXT;
         if ($brand = \App\Support\BrandKit::context($project->organization_id)) {
             $parts[] = $brand;
         }
+        if ($knowledge = \App\Support\Knowledge::context($project->organization_id, $project->title.' '.$project->brief.' '.$feedback, true)) {
+            $parts[] = $knowledge;
+        }
 
         if ($campaign) {
             $parts[] = "Chiến dịch liên quan:\n".json_encode([

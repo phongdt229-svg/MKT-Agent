@@ -9,7 +9,10 @@
         <h1>🎬 Phòng sản xuất video</h1>
         <p class="muted">Biên kịch AI viết kịch bản → Đạo diễn AI làm phim ngang 16:9 → người duyệt kiểm tra → Quản lý Fanpage đăng kèm caption.</p>
     </div>
-    <a class="btn btn-secondary" href="{{ route('reports.estimate') }}">🧮 Ước tính chi phí</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        @if(auth()->user()->hasPermission('studio.produce'))<a class="btn btn-secondary" href="{{ route('studio.bulk') }}">🎞️ Tạo nhiều video</a>@endif
+        <a class="btn btn-secondary" href="{{ route('reports.estimate') }}">🧮 Ước tính chi phí</a>
+    </div>
 </div>
 
 <div class="grid grid-4">
@@ -24,6 +27,13 @@
         <h2>Tạo video mới</h2>
         <form method="POST" action="{{ route('studio.store') }}">
             @csrf
+            @if($templates->isNotEmpty())
+                <div class="field"><label for="template_id">Bắt đầu từ mẫu</label>
+                    <select id="template_id" data-fill-template>
+                        <option value="">— Không dùng mẫu —</option>
+                        @foreach($templates as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach
+                    </select></div>
+            @endif
             <div class="field"><label for="title">Tên video *</label>
                 <input id="title" name="title" value="{{ old('title') }}" required maxlength="200" placeholder="VD: Ra mắt tính năng chốt đơn 1 chạm"></div>
             <div class="field"><label for="brief">Nội dung / yêu cầu cho Biên kịch *</label>
@@ -95,4 +105,5 @@
         @endif
     </div>
 </div>
+@include('studio._template_fill', ['templates' => $templates])
 @endsection

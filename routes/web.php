@@ -62,6 +62,11 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
 
     // Bộ nhận diện & kho kiến thức thương hiệu (đưa vào mọi prompt AI)
     Route::get('brand', [BrandController::class, 'index'])->name('brand.index');
+    Route::get('knowledge', [App\Http\Controllers\Web\KnowledgeController::class, 'index'])->name('knowledge.index');
+    Route::post('knowledge', [App\Http\Controllers\Web\KnowledgeController::class, 'store'])->name('knowledge.store');
+    Route::get('knowledge/{doc}/edit', [App\Http\Controllers\Web\KnowledgeController::class, 'edit'])->name('knowledge.edit');
+    Route::put('knowledge/{doc}', [App\Http\Controllers\Web\KnowledgeController::class, 'update'])->name('knowledge.update');
+    Route::delete('knowledge/{doc}', [App\Http\Controllers\Web\KnowledgeController::class, 'destroy'])->name('knowledge.destroy');
     Route::put('brand', [BrandController::class, 'update'])->name('brand.update');
     Route::post('brand/check', [BrandController::class, 'check'])->name('brand.check');
     Route::post('brand/products', [BrandController::class, 'storeProduct'])->name('brand.products.store');
@@ -109,6 +114,11 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
 
     // Phòng sản xuất: kịch bản → phim AI → duyệt → fanpage
     Route::get('cost-estimate', [App\Http\Controllers\Web\ReportController::class, 'estimate'])->name('reports.estimate');
+    Route::get('studio/bulk', [App\Http\Controllers\Web\VideoBulkController::class, 'create'])->name('studio.bulk');
+    Route::post('studio/bulk', [App\Http\Controllers\Web\VideoBulkController::class, 'store'])->name('studio.bulk.store')->middleware('throttle:ai');
+    Route::post('studio/templates', [App\Http\Controllers\Web\VideoBulkController::class, 'storeTemplate'])->name('studio.templates.store');
+    Route::delete('studio/templates/{template}', [App\Http\Controllers\Web\VideoBulkController::class, 'destroyTemplate'])->name('studio.templates.destroy');
+    Route::post('studio/{video}/template', [App\Http\Controllers\Web\VideoBulkController::class, 'templateFromVideo'])->name('studio.template_from');
     Route::get('studio', [StudioController::class, 'index'])->name('studio.index');
     Route::post('studio', [StudioController::class, 'store'])->name('studio.store')->middleware('throttle:ai');
     Route::get('studio/{video}', [StudioController::class, 'show'])->name('studio.show');

@@ -65,3 +65,8 @@ Artisan::command('metrics:sync', function (App\Services\Marketing\PostMetricsSer
 })->purpose('Lấy số liệu bài đăng fanpage (lượt xem, tiếp cận, tương tác) và cập nhật KPI chiến dịch');
 
 Illuminate\Support\Facades\Schedule::command('metrics:sync')->hourly()->withoutOverlapping();
+
+// Sao lưu database hằng ngày (php artisan db:backup để chạy tay)
+if (config('backup.daily_at')) {
+    Illuminate\Support\Facades\Schedule::command('db:backup')->dailyAt(config('backup.daily_at'))->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();
+}

@@ -36,6 +36,7 @@ class StudioController extends Controller
             'status' => $status,
             'campaigns' => Campaign::whereNotIn('status', ['archived', 'completed'])->orderBy('name')->get(['id', 'name']),
             'fanpages' => SocialAccount::where('enabled', true)->orderBy('name')->get(),
+            'templates' => \App\Models\VideoTemplate::orderBy('name')->get(),
             'counts' => VideoProject::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
         ]);
     }

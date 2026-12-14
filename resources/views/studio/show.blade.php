@@ -39,6 +39,18 @@
         @if($canProduce && $video->canRender())
             <form method="POST" action="{{ route('studio.render', $video) }}">@csrf <button class="btn">🎥 {{ $video->hasVideo() ? 'Làm lại phim' : 'Làm phim' }}</button></form>
         @endif
+        @if($canProduce)
+            <details class="menu"><summary class="btn btn-secondary">💾 Lưu làm mẫu</summary>
+                <div class="menu-panel" style="padding:12px;min-width:260px">
+                    <form method="POST" action="{{ route('studio.template_from', $video) }}">@csrf
+                        <label for="tpl-name" class="small">Tên mẫu</label>
+                        <input id="tpl-name" name="name" required maxlength="150" value="{{ \Illuminate\Support\Str::limit($video->title, 140, '') }}">
+                        <p class="small muted">Lưu brief, thời lượng, fanpage, giọng điệu để tạo video tương tự nhanh hơn.</p>
+                        <button class="btn btn-sm">Lưu mẫu</button>
+                    </form>
+                </div>
+            </details>
+        @endif
     </div>
 </div>
 

@@ -103,9 +103,12 @@ class ReportController extends Controller
         ]);
         $input = array_merge($defaults, array_filter($input, fn ($v) => $v !== null));
 
+        $calibration = CostEstimator::calibration($user->organization_id, $input['model']);
+
         return view('reports.estimate', [
             'input' => $input,
-            'result' => CostEstimator::estimate($input),
+            'result' => CostEstimator::estimate($input, $calibration),
+            'actualRates' => CostEstimator::actualVideoRate($user->organization_id),
             'models' => $models,
             'resolutions' => $resolutions,
             'rate' => (float) config('ai.usd_vnd_rate'),
