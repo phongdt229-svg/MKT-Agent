@@ -140,7 +140,7 @@ class PostService
                 throw new ProviderException('Agent viết nội dung hoặc Provider của nó đã bị tắt.', 'AGENT_UNAVAILABLE');
             }
             $campaign = $post->campaign_id ? Campaign::withoutGlobalScopes()->find($post->campaign_id) : null;
-            $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, new GenerateRequest(
+            $response = $this->providers->generate($run, $agent->provider, new GenerateRequest(
                 model: $run->model,
                 system: CaptionPrompt::system($agent),
                 prompt: CaptionPrompt::prompt($post, $campaign),
@@ -153,13 +153,7 @@ class PostService
                 report($e);
                 $e = new ProviderException('Lỗi hệ thống khi viết caption.', 'INTERNAL_ERROR');
             }
-            DB::transaction(function () use ($run, $post, $e, $response) {
-                $run->update([
-                    'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
-                    'finished_at' => now(), 'error_code' => $e->errorCode, 'error_message' => mb_substr($e->getMessage(), 0, 1000),
-                ] + ProviderManager::usageFields($run, $response));
-                $post->update(['ai_status' => 'failed', 'last_error' => 'AI viết caption thất bại: '.$e->getMessage()]);
-            });
+            $this->failCaptions($run, $post, $e, $response);
 
             return;
         }
@@ -176,6 +170,39 @@ class PostService
             }
             $post->update($fill);
         });
+    }
+
+    private function failCaptions(AiRun $run, SocialPost $post, ProviderException $e, ?\App\Services\Ai\GenerateResponse $response = null): void
+    {
+        DB::transaction(function () use ($run, $post, $e, $response) {
+            $run->update([
+                'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
+                'finished_at' => now(), 'error_code' => $e->errorCode, 'error_message' => mb_substr($e->getMessage(), 0, 1000),
+            ] + ProviderManager::usageFields($run, $response));
+            $post->update(['ai_status' => 'failed', 'last_error' => 'AI viết caption thất bại: '.$e->getMessage()]);
+        });
+    }
+
+    /** AI viết caption bị gián đoạn (worker dừng giữa chừng). */
+    public function abandonRun(AiRun $run, string $message): void
+    {
+        if ($post = SocialPost::withoutGlobalScopes()->find($run->social_post_id)) {
+            $this->failCaptions($run, $post, new ProviderException($message, 'INTERRUPTED'));
+        }
+    }
+
+    /** Bài kẹt ở "đang đăng" quá lâu: không tự đăng lại (có thể đã lên fanpage) → "đăng thất bại" để người dùng kiểm tra. */
+    public function recoverStalePublishing(int $minutes): int
+    {
+        $n = 0;
+        SocialPost::withoutGlobalScopes()->where('status', 'publishing')->where('updated_at', '<', now()->subMinutes($minutes))
+            ->each(function (SocialPost $post) use (&$n) {
+                $post->update(['status' => 'publish_failed', 'last_error' => 'Đăng fanpage bị gián đoạn, chưa rõ bài đã lên fanpage hay chưa. Hãy kiểm tra fanpage trước khi đăng lại để tránh đăng trùng.']);
+                \App\Services\AuditLogger::log('post.publish_interrupted', $post);
+                $n++;
+            });
+
+        return $n;
     }
 
     public function useVariant(SocialPost $post, User $user, int $index): SocialPost

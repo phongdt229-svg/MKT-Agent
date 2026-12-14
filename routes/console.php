@@ -70,3 +70,39 @@ Illuminate\Support\Facades\Schedule::command('metrics:sync')->hourly()->withoutO
 if (config('backup.daily_at')) {
     Illuminate\Support\Facades\Schedule::command('db:backup')->dailyAt(config('backup.daily_at'))->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();
 }
+
+/*
+| PLAN §7.2: theo dõi các lần chạy bị gián đoạn. Worker / máy chủ dừng giữa chừng làm AI Run kẹt ở "đang chạy"
+| và video kẹt ở "đang làm phim" / "đang đăng" → đánh dấu lỗi, báo người dùng để chạy lại. Không tự đăng lại.
+*/
+Artisan::command('ai:recover-stale', function (
+    App\Services\Ai\AiManagerService $plans,
+    App\Services\Ai\AgentExecutionService $agents,
+    App\Services\Studio\StudioService $studio,
+    App\Services\Studio\PostService $posts,
+) {
+    $message = 'Lần chạy bị gián đoạn (máy chủ hoặc hàng đợi dừng giữa chừng). Hãy chạy lại.';
+    $runs = 0;
+    App\Models\AiRun::withoutGlobalScopes()->where('status', 'running')
+        ->where('started_at', '<', now()->subMinutes(config('ai.stale_run_minutes')))
+        ->orderBy('id')->each(function (App\Models\AiRun $run) use ($plans, $agents, $studio, $posts, $message, &$runs) {
+            match (true) {
+                $run->video_project_id !== null => $studio->abandonScriptRun($run, $message),
+                $run->social_post_id !== null => $posts->abandonRun($run, $message),
+                $run->task_id !== null => $agents->abandonRun($run, $message),
+                $run->ai_plan_id !== null => $plans->abandonRun($run, $message),
+                default => $run->update(['status' => 'failed', 'finished_at' => now(), 'error_code' => 'INTERRUPTED', 'error_message' => $message]),
+            };
+            App\Services\AuditLogger::log('ai_run.interrupted', $run, ['type' => $run->type]);
+            $runs++;
+        });
+    $minutes = config('studio.video.stale_minutes');
+    $videos = $studio->recoverStale($minutes);
+    $postsFixed = $posts->recoverStalePublishing($minutes);
+    $this->info("Đã xử lý {$runs} AI Run, {$videos['render']} video làm phim, ".($videos['publish'] + $postsFixed).' lần đăng bị gián đoạn.');
+})->purpose('Đánh dấu lỗi các AI Run / video / bài đăng bị kẹt do worker dừng giữa chừng');
+
+Illuminate\Support\Facades\Schedule::command('ai:recover-stale')->everyTenMinutes()->withoutOverlapping();
+
+// Chính sách lưu trữ (config/retention.php): dọn dữ liệu cũ mỗi ngày
+Illuminate\Support\Facades\Schedule::command('data:prune')->dailyAt('03:00')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();

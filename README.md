@@ -156,6 +156,11 @@ Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm t
 
 Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): cấu hình `.env` production, Supervisor cho queue worker / bộ lập lịch ([deploy/supervisor/mkt-agent.conf](deploy/supervisor/mkt-agent.conf)), email SMTP, sao lưu `php artisan db:backup` (tự chạy mỗi ngày, giữ 14 bản).
 
+Độ tin cậy và lưu trữ (PLAN §7.1, §7.2, §10):
+- **Model dự phòng**: trong AI Provider điền "Model dự phòng"; model chính quá tải / mất kết nối sau khi retry thì app tự gọi model dự phòng 1 lần.
+- `php artisan ai:recover-stale` (mỗi 10 phút): AI Run / video / bài đăng bị kẹt do worker dừng giữa chừng được đánh dấu lỗi và báo người dùng; không tự đăng lại.
+- `php artisan data:prune` (mỗi ngày, `--dry-run` để xem trước): dọn thông báo cũ, đầu ra AI thô, job lỗi theo `config/retention.php`. Chính sách chi tiết ở [docs/SECURITY_PERMISSION.md](docs/SECURITY_PERMISSION.md).
+
 ## Agent thực hiện nhiệm vụ (Giai đoạn 6)
 
 - Ở trang nhiệm vụ đã giao cho Agent, bấm **▶ Giao Agent thực hiện**. Agent tạo một **bản nháp kết quả** (Markdown, có phiên bản v1, v2, …), rồi nhiệm vụ chuyển sang *Chờ kiểm tra*.

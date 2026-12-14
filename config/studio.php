@@ -48,6 +48,8 @@ return [
         // Giả lập thời gian render của Mock (giây) để thấy tiến trình
         'mock_render_seconds' => (int) env('VIDEO_MOCK_RENDER_SECONDS', 8),
         'poll_seconds' => (int) env('VIDEO_POLL_SECONDS', 5),
+        // Video "đang làm phim" / "đang đăng" không có tiến triển quá số phút này coi như bị gián đoạn
+        'stale_minutes' => (int) env('VIDEO_STALE_MINUTES', 60),
         'max_polls' => (int) env('VIDEO_MAX_POLLS', 120),
     ],
 

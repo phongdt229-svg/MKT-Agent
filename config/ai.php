@@ -7,6 +7,8 @@ return [
     // Timeout (giây) khi gọi Provider và số lần retry cho lỗi tạm thời.
     'timeout' => (int) env('AI_TIMEOUT', 180),
     'max_retries' => (int) env('AI_MAX_RETRIES', 2),
+    // AI Run "đang chạy" quá số phút này coi như bị gián đoạn (worker / máy chủ dừng giữa chừng) → báo lỗi để chạy lại
+    'stale_run_minutes' => (int) env('AI_STALE_RUN_MINUTES', 30),
 
     // Giới hạn chi phí / số lần chạy.
     'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 16000),

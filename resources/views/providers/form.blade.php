@@ -16,6 +16,8 @@
             <div class="hint">Để trống để dùng cổng mặc định của Google Gemini.</div></div>
         <div class="field"><label for="default_model">Model mặc định *</label><input id="default_model" type="text" name="default_model" value="{{ old('default_model', $provider->default_model) }}" required>
             <div class="hint">Gemini: gemini-4-hydrogen, gemini-4-neon, gemini-4-carbon, gemini-3.8-flash, gemini-3.5-flash-lite</div></div>
+        <div class="field"><label for="fallback_model">Model dự phòng</label><input id="fallback_model" type="text" name="fallback_model" value="{{ old('fallback_model', $provider->fallback_model) }}" placeholder="VD: gemini-3.6-flash">
+            <div class="hint">Khi model chính quá tải, hết hạn mức hoặc mất kết nối (đã thử lại vẫn lỗi), app tự gọi model này một lần. Để trống = không dùng.</div></div>
         <div class="field"><label for="models">Model khác được phép</label><input id="models" type="text" name="models" value="{{ old('models', implode(', ', $provider->models ?? [])) }}"></div>
         <div class="field"><label for="timeout_seconds">Timeout (giây)</label><input id="timeout_seconds" type="number" min="5" max="900" name="timeout_seconds" value="{{ old('timeout_seconds', $provider->timeout_seconds) }}"></div>
     </div>

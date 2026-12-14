@@ -12,7 +12,7 @@ class AiProvider extends Model
 
     protected $fillable = [
         'organization_id',
-        'name', 'type', 'base_url', 'default_model', 'models', 'api_key',
+        'name', 'type', 'base_url', 'default_model', 'fallback_model', 'models', 'api_key',
         'timeout_seconds', 'enabled', 'created_by', 'updated_by',
     ];
 

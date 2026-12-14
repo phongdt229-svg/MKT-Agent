@@ -139,24 +139,14 @@ class StudioService
                 maxTokens: config('ai.max_output_tokens'),
                 task: 'video_script',
             );
-            $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
+            $response = $this->providers->generate($run, $agent->provider, $request);
             $script = ScriptNormalizer::fitDuration(ScriptNormalizer::fromText($response->text), (int) $project->duration_seconds);
         } catch (\Throwable $e) {
             if (! $e instanceof ProviderException) {
                 report($e);
                 $e = new ProviderException('Lỗi hệ thống khi viết kịch bản.', 'INTERNAL_ERROR');
             }
-            DB::transaction(function () use ($run, $project, $e, $response) {
-                $run->update([
-                    'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
-                    'finished_at' => now(), 'error_code' => $e->errorCode,
-                    'error_message' => mb_substr($e->getMessage(), 0, 1000),
-                ] + ProviderManager::usageFields($run, $response));
-                $project->update([
-                    'status' => $project->script ? 'script_ready' : 'failed',
-                    'last_error' => 'Viết kịch bản thất bại: '.$e->getMessage(),
-                ]);
-            });
+            $this->failScript($run, $project, $e, $response);
 
             return;
         }
@@ -182,6 +172,60 @@ class StudioService
         if ($render) {
             $this->beginRender($project->fresh());
         }
+    }
+
+    private function failScript(AiRun $run, VideoProject $project, ProviderException $e, ?\App\Services\Ai\GenerateResponse $response = null): void
+    {
+        DB::transaction(function () use ($run, $project, $e, $response) {
+            $run->update([
+                'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
+                'finished_at' => now(), 'error_code' => $e->errorCode,
+                'error_message' => mb_substr($e->getMessage(), 0, 1000),
+            ] + ProviderManager::usageFields($run, $response));
+            $project->update([
+                'status' => $project->script ? 'script_ready' : 'failed',
+                'last_error' => 'Viết kịch bản thất bại: '.$e->getMessage(),
+            ]);
+        });
+    }
+
+    /** Lần viết kịch bản bị gián đoạn (worker dừng giữa chừng) → đánh dấu lỗi để người dùng bấm viết lại. */
+    public function abandonScriptRun(AiRun $run, string $message): void
+    {
+        $project = VideoProject::withoutGlobalScopes()->find($run->video_project_id);
+        if ($project) {
+            $this->failScript($run, $project, new ProviderException($message, 'INTERRUPTED'));
+            Notifier::video($project, 'video_script_failed', 'Viết kịch bản bị gián đoạn: '.$project->title, $message, '⚠️');
+        }
+    }
+
+    /**
+     * Video kẹt ở "đang làm phim" / "đang đăng" quá lâu (worker / máy chủ dừng giữa chừng).
+     * Làm phim: trả về "kịch bản sẵn sàng", các cảnh đã làm xong được giữ để không tốn tiền lại.
+     * Đăng: KHÔNG tự đăng lại (có thể đã lên fanpage) → "đăng thất bại" để người dùng kiểm tra rồi mới thử lại.
+     *
+     * @return array{render: int, publish: int}
+     */
+    public function recoverStale(int $minutes): array
+    {
+        $before = now()->subMinutes($minutes);
+        $render = 0;
+        VideoProject::withoutGlobalScopes()->where('status', 'rendering')->where('updated_at', '<', $before)
+            ->each(function (VideoProject $p) use (&$render) {
+                $this->failRender($p, 'Làm phim bị gián đoạn (máy chủ hoặc hàng đợi dừng giữa chừng). Bấm "Làm lại phim": các cảnh đã làm xong được giữ lại, không tính tiền lại.');
+                $render++;
+            });
+        $publish = 0;
+        VideoProject::withoutGlobalScopes()->where('status', 'publishing')->where('updated_at', '<', $before)
+            ->each(function (VideoProject $p) use (&$publish) {
+                $msg = 'Đăng fanpage bị gián đoạn, chưa rõ video đã lên fanpage hay chưa. Hãy kiểm tra fanpage trước khi bấm đăng lại để tránh đăng trùng.';
+                $p->update(['status' => 'publish_failed', 'last_error' => $msg]);
+                AuditLogger::log('video.publish_interrupted', $p);
+                Notifier::video($p, 'video_publish_failed', 'Đăng fanpage bị gián đoạn: '.$p->title, $msg, '⚠️');
+                $publish++;
+            });
+
+        return ['render' => $render, 'publish' => $publish];
     }
 
     /** Người dùng sửa kịch bản/caption → phiên bản mới. Sửa cảnh quay thì phải làm lại phim. */

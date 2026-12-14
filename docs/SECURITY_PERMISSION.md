@@ -43,6 +43,26 @@ Bảo vệ dữ liệu chiến dịch, tài liệu nội bộ, thông tin khách
 - Backup mã hóa và kiểm tra khôi phục định kỳ.
 - Giám sát đăng nhập bất thường, lỗi Provider và tăng chi phí đột biến.
 
+## 6a. Chính sách lưu trữ và xóa dữ liệu
+Lệnh `php artisan data:prune` chạy mỗi ngày lúc 03:00 (giờ VN); `--dry-run` để xem trước. Số ngày chỉnh trong `.env` (`RETAIN_*`), 0 = giữ vĩnh viễn.
+
+| Dữ liệu | Thời gian giữ mặc định | Ghi chú |
+|---|---|---|
+| Thông báo đã đọc | 90 ngày | |
+| Thông báo chưa đọc | 365 ngày | |
+| Đầu ra thô của model (AI Run) | 180 ngày | Chỉ xóa văn bản thô; giữ token, chi phí, trạng thái. Kết quả đã dùng nằm ở kế hoạch / kịch bản / bàn giao |
+| Job hàng đợi lỗi | 30 ngày | |
+| Token đặt lại mật khẩu hết hạn | xóa hằng ngày | |
+| Khách tiềm năng (tên, số điện thoại) | giữ | Đặt `RETAIN_LEADS_DAYS` nếu chính sách công ty / quy định dữ liệu cá nhân yêu cầu |
+| Audit Log | giữ vĩnh viễn | Phục vụ truy vết |
+| Bản sao lưu database | 14 bản | `BACKUP_KEEP`, xem docs/DEPLOYMENT.md |
+
+Khi cần xóa dữ liệu của một khách tiềm năng theo yêu cầu: Admin xóa trên trang Khách tiềm năng; bản sao lưu cũ tự hết hạn theo vòng giữ 14 bản.
+
+## 6b. Lần chạy bị gián đoạn và model dự phòng
+- `php artisan ai:recover-stale` chạy mỗi 10 phút: AI Run "đang chạy" quá 30 phút, video "đang làm phim" / "đang đăng" không tiến triển quá 60 phút được đánh dấu lỗi và báo người dùng. Không tự đăng lại (tránh đăng trùng); làm phim lại giữ các cảnh đã xong (không tính tiền lại).
+- Provider có thể khai báo **model dự phòng**: khi model chính quá tải / giới hạn tốc độ / mất kết nối sau khi đã retry, app gọi model dự phòng 1 lần, ghi model thực dùng vào AI Run và Audit Log. Lỗi xác thực, quyền, nội dung không chuyển model.
+
 ## 7. Sự cố
 1. Phát hiện và phân loại sự cố.
 2. Thu hồi credential/token liên quan.

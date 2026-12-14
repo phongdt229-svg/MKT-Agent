@@ -21,6 +21,34 @@ class ProviderManager
         };
     }
 
+    /**
+     * Gọi AI cho 1 AI Run. Model chính lỗi tạm thời (quá tải, hết hạn mức, mất kết nối) sau khi adapter đã retry
+     * → thử lại 1 lần với model dự phòng của Provider (PLAN §10: provider dự phòng). Run ghi lại model thực dùng
+     * để tính đúng chi phí; lỗi không tạm thời (sai key, nội dung bị chặn…) không chuyển model.
+     */
+    public function generate(AiRun $run, AiProvider $provider, GenerateRequest $request): GenerateResponse
+    {
+        $adapter = $this->adapterFor($provider);
+        try {
+            return $adapter->generate($provider, $request);
+        } catch (ProviderException $e) {
+            $fallback = trim((string) $provider->fallback_model);
+            if (! $e->retryable || $fallback === '' || $fallback === $request->model) {
+                throw $e;
+            }
+            $run->update([
+                'model' => $fallback,
+                'input_summary' => ($run->input_summary ?? []) + ['fallback_from' => $request->model, 'fallback_reason' => $e->errorCode],
+            ]);
+            AuditLogger::log('ai_run.fallback_model', $run, ['from' => $request->model, 'to' => $fallback, 'reason' => $e->errorCode]);
+
+            return $adapter->generate($provider, new GenerateRequest(
+                model: $fallback, system: $request->system, prompt: $request->prompt,
+                maxTokens: $request->maxTokens, expectJson: $request->expectJson, task: $request->task,
+            ));
+        }
+    }
+
     /** PRV-04: kiểm tra kết nối và lưu kết quả. */
     public function test(AiProvider $provider): array
     {

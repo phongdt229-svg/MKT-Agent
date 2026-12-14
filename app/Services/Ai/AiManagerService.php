@@ -161,7 +161,7 @@ class AiManagerService
                 maxTokens: config('ai.max_output_tokens'),
             );
 
-            $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
+            $response = $this->providers->generate($run, $agent->provider, $request);
             $content = PlanNormalizer::fromText($response->text, $allowedAgents->pluck('code')->all());
         } catch (ProviderException $e) {
             $this->failRun($run, $plan, $e, $response);
@@ -195,6 +195,14 @@ class AiManagerService
             $plan->update(['status' => 'pending_approval']);
             $this->submitForApproval($plan, $version->version);
         });
+    }
+
+    /** Lần lập kế hoạch bị gián đoạn (worker dừng giữa chừng). */
+    public function abandonRun(AiRun $run, string $message): void
+    {
+        if ($plan = AiPlan::withoutGlobalScopes()->find($run->ai_plan_id)) {
+            $this->failRun($run, $plan, new ProviderException($message, 'INTERRUPTED'));
+        }
     }
 
     private function failRun(AiRun $run, AiPlan $plan, ProviderException $e, ?GenerateResponse $response = null): void

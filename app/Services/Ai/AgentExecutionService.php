@@ -123,21 +123,14 @@ class AgentExecutionService
                 maxTokens: config('ai.max_output_tokens'),
                 task: 'task_execution',
             );
-            $response = $this->providers->adapterFor($agent->provider)->generate($agent->provider, $request);
+            $response = $this->providers->generate($run, $agent->provider, $request);
             $result = DeliverableNormalizer::fromText($response->text);
         } catch (\Throwable $e) {
             if (! $e instanceof ProviderException) {
                 report($e);
                 $e = new ProviderException('Lỗi hệ thống khi Agent thực hiện nhiệm vụ.', 'INTERNAL_ERROR');
             }
-            DB::transaction(function () use ($run, $task, $e, $response) {
-                $run->update([
-                    'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
-                    'finished_at' => now(), 'error_code' => $e->errorCode,
-                    'error_message' => mb_substr($e->getMessage(), 0, 1000),
-                ] + ProviderManager::usageFields($run, $response));
-                $task->update(['execution_status' => 'failed']);
-            });
+            $this->failRun($run, $task, $e, $response);
 
             return;
         }
@@ -162,6 +155,26 @@ class AgentExecutionService
             $task->update(['execution_status' => 'awaiting_review']);
             Notifier::deliverableReady($task, $agent->name);
         });
+    }
+
+    private function failRun(AiRun $run, Task $task, ProviderException $e, ?\App\Services\Ai\GenerateResponse $response = null): void
+    {
+        DB::transaction(function () use ($run, $task, $e, $response) {
+            $run->update([
+                'status' => $e->errorCode === 'CONNECTION_ERROR' ? 'timeout' : 'failed',
+                'finished_at' => now(), 'error_code' => $e->errorCode,
+                'error_message' => mb_substr($e->getMessage(), 0, 1000),
+            ] + ProviderManager::usageFields($run, $response));
+            $task->update(['execution_status' => 'failed']);
+        });
+    }
+
+    /** Agent làm nhiệm vụ bị gián đoạn (worker dừng giữa chừng). */
+    public function abandonRun(AiRun $run, string $message): void
+    {
+        if ($task = Task::withoutGlobalScopes()->find($run->task_id)) {
+            $this->failRun($run, $task, new ProviderException($message, 'INTERRUPTED'));
+        }
     }
 
     /** Người dùng chỉnh sửa kết quả → phiên bản mới, không ghi đè. */
