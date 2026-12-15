@@ -12,6 +12,12 @@
     $num = fn ($x) => number_format((int) $x, 0, ',', '.');
     $short = fn ($x) => $x >= 1_000_000 ? rtrim(rtrim(number_format($x / 1_000_000, 1, ',', '.'), '0'), ',').'M' : ($x >= 1000 ? rtrim(rtrim(number_format($x / 1000, 1, ',', '.'), '0'), ',').'K' : (string) (int) $x);
     $dur = fn ($sec) => $sec >= 3600 ? floor($sec / 3600).' giờ '.floor($sec % 3600 / 60).' phút' : ($sec >= 60 ? floor($sec / 60).' phút '.($sec % 60).' giây' : $sec.' giây');
+    $sec = fn ($x) => match (true) {
+        $x === null => '—',
+        $x < 0.1 => '< 0,1 giây',
+        $x >= 60 => floor($x / 60).' phút '.round(fmod($x, 60)).' giây',
+        default => rtrim(rtrim(number_format($x, 1, ',', '.'), '0'), ',').' giây',
+    };
     $series = $report['series'];
     $cats = $report['categories'];
     $costPoints = array_map(fn ($d) => [
@@ -61,7 +67,7 @@
     <div class="card stat"><div class="label">Tổng chi phí</div><div class="value">{{ $usd($report['total_cost']) }}</div>
         <div class="small muted">≈ {{ $vnd($report['total_cost']) }}</div></div>
     <div class="card stat"><div class="label">AI viết (token)</div><div class="value">{{ $usd($s['cost']) }}</div>
-        <div class="small muted">{{ $short($s['input_tokens'] + $s['output_tokens']) }} token · {{ $num($s['runs']) }} lần chạy{{ $s['success_rate'] !== null ? ' · '.$s['success_rate'].'% thành công' : '' }}</div></div>
+        <div class="small muted">{{ $short($s['input_tokens'] + $s['output_tokens']) }} token · {{ $num($s['runs']) }} lần chạy{{ $s['success_rate'] !== null ? ' · '.$s['success_rate'].'% thành công' : '' }}{{ $s['avg_duration_seconds'] !== null ? ' · TB '.$sec($s['avg_duration_seconds']).'/lần' : '' }}</div></div>
     <div class="card stat"><div class="label">🎬 Làm phim AI</div><div class="value">{{ $usd($v['cost']) }}</div>
         <div class="small muted">{{ $dur($v['seconds']) }} video · {{ $num($v['clips']) }} cảnh · {{ $v['videos'] }} video</div></div>
     <div class="card stat"><div class="label">Chi phí TB / video</div><div class="value">{{ $v['videos'] ? $usd($v['cost'] / $v['videos']) : '—' }}</div>
@@ -274,6 +280,46 @@
         @endif
     </div>
 </div>
+
+<h2 style="margin:24px 0 8px">⏱ Hiệu năng AI <span class="small muted">(thời gian phản hồi & tỷ lệ thành công)</span></h2>
+<div>
+    @foreach(['by_provider' => 'Theo Provider · model', 'by_agent' => 'Theo Agent'] as $key => $heading)
+        <div class="card table-wrap">
+            <h2>{{ $heading }}</h2>
+            @if($report['performance'][$key]->isEmpty())
+                <p class="empty">Chưa có dữ liệu.</p>
+            @else
+            <table>
+                <thead><tr><th>{{ \Illuminate\Support\Str::after($heading, 'Theo ') }}</th><th class="num">Lần chạy</th><th class="num">Thành công</th>
+                    <th class="num" title="Thời gian trung bình từ lúc bắt đầu gọi AI tới khi xong">TB / lần</th>
+                    <th class="num" title="95% số lần chạy xong trong khoảng thời gian này">95% xong trong</th><th class="num">Chậm nhất</th></tr></thead>
+                <tbody>
+                @foreach($report['performance'][$key] as $row)
+                    <tr>
+                        <td>{{ $row['name'] }}</td>
+                        <td class="num">{{ $num($row['runs']) }}</td>
+                        <td class="num">
+                            @if($row['success_rate'] === null)
+                                —
+                            @else
+                                <span class="{{ $row['success_rate'] < 80 ? 'badge badge-red' : '' }}">{{ $row['success_rate'] }}%</span>
+                            @endif
+                            @if($row['failed'])
+                                <div class="small muted">{{ $row['failed'] }} lỗi</div>
+                            @endif
+                        </td>
+                        <td class="num"><strong>{{ $sec($row['avg_seconds']) }}</strong></td>
+                        <td class="num">{{ $sec($row['p95_seconds']) }}</td>
+                        <td class="num">{{ $sec($row['max_seconds']) }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            @endif
+        </div>
+    @endforeach
+</div>
+<p class="small muted">Tính từ lúc AI Run bắt đầu gọi Provider tới khi xong (gồm cả thời gian thử lại / chuyển model dự phòng). Lần chạy đang chờ trong hàng đợi chưa được tính. Tỷ lệ thành công dưới 80% được tô đỏ.</p>
 
 <p class="small muted">Bảng giá AI viết (USD / 1 triệu token):
     @foreach(config('ai.pricing') as $model => $p) <code>{{ $model }}</code> vào ${{ $p['input'] }} · ra ${{ $p['output'] }}@if(! $loop->last);@endif @endforeach.

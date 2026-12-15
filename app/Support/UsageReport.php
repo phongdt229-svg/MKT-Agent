@@ -137,6 +137,10 @@ class UsageReport
             'by_user' => self::groupBy($runs, fn (AiRun $r) => $r->requester?->name ?? '—'),
             'by_type' => self::groupBy($runs, fn (AiRun $r) => $r->typeLabel()),
             'by_campaign' => self::groupBy($runs, fn (AiRun $r) => $r->campaign?->name ?? 'Không gắn chiến dịch'),
+            'performance' => [
+                'by_provider' => self::performance($runs, fn (AiRun $r) => implode(' · ', array_filter([$r->provider?->name, $r->model ?? '—']))),
+                'by_agent' => self::performance($runs, fn (AiRun $r) => $r->agent?->name ?? 'AI Manager / khác'),
+            ],
             'top_runs' => $runs->where('estimated_cost', '>', 0)->sortByDesc('estimated_cost')->take(10)->values(),
             'budget' => [
                 'limit' => (float) config('ai.monthly_budget_usd'),
@@ -267,5 +271,31 @@ class UsageReport
             'output_tokens' => (int) $g->sum('output_tokens'),
             'cost' => round((float) $g->sum('estimated_cost'), 4),
         ])->sortByDesc('cost');
+    }
+
+    /**
+     * Hiệu năng (PLAN §7.4): tỷ lệ thành công và thời gian phản hồi theo nhóm.
+     * Thời gian chỉ tính lần chạy đã có giờ bắt đầu và kết thúc; p95 = 95% số lần chạy xong trong khoảng này.
+     *
+     * @return Collection<int, array> chậm nhất lên đầu
+     */
+    public static function performance(Collection $runs, callable $key): Collection
+    {
+        return $runs->groupBy($key)->map(function (Collection $g, $name) {
+            $finished = $g->whereIn('status', ['succeeded', 'failed', 'timeout']);
+            $succeeded = $g->where('status', 'succeeded')->count();
+            $durations = $g->map(fn (AiRun $r) => $r->durationSeconds())->filter(fn ($d) => $d !== null)->sort()->values();
+
+            return [
+                'name' => (string) $name,
+                'runs' => $g->count(),
+                'succeeded' => $succeeded,
+                'failed' => $g->whereIn('status', ['failed', 'timeout'])->count(),
+                'success_rate' => $finished->count() ? round($succeeded / $finished->count() * 100, 1) : null,
+                'avg_seconds' => $durations->count() ? round($durations->avg(), 1) : null,
+                'p95_seconds' => $durations->count() ? $durations[(int) ceil(0.95 * $durations->count()) - 1] : null,
+                'max_seconds' => $durations->max(),
+            ];
+        })->sortByDesc(fn ($r) => $r['avg_seconds'] ?? -1)->values();
     }
 }

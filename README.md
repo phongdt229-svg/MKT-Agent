@@ -143,7 +143,7 @@ Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMA
 
 ## Báo cáo token & chi phí
 
-Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
+Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất, **hiệu năng AI** (thời gian phản hồi trung bình / 95% / chậm nhất và tỷ lệ thành công theo Provider·model và Agent, PLAN §7.4) và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
 
 ## Kho kiến thức, mẫu video, tạo hàng loạt, ước tính chi phí
 

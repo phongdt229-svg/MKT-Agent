@@ -42,6 +42,40 @@ class UsageReportAndDemoTest extends TestCase
         $this->actingAs($this->users['marketer'])->get('/reports/usage')->assertForbidden();
     }
 
+    public function test_report_shows_response_time_and_success_rate(): void
+    {
+        $this->setUpOrganization();
+        $writer = \App\Models\Agent::withoutGlobalScopes()->where('code', 'content_writer')->first();
+        $start = now()->subHour();
+        // 20 lần chạy model nhanh 1..20 giây (1 lần lỗi) + 1 lần đang chờ (không tính thời gian)
+        foreach (range(1, 20) as $i) {
+            AiRun::withoutGlobalScopes()->create([
+                'organization_id' => $this->org->id, 'type' => 'task_execution', 'agent_id' => $writer->id,
+                'provider_id' => $this->mockProvider->id, 'model' => 'fast-model', 'status' => $i === 20 ? 'failed' : 'succeeded',
+                'started_at' => $start, 'finished_at' => $start->copy()->addSeconds($i), 'requested_by' => $this->users['manager']->id,
+            ]);
+        }
+        AiRun::withoutGlobalScopes()->create(['organization_id' => $this->org->id, 'type' => 'task_execution', 'agent_id' => $writer->id,
+            'provider_id' => $this->mockProvider->id, 'model' => 'fast-model', 'status' => 'pending', 'requested_by' => $this->users['manager']->id]);
+        AiRun::withoutGlobalScopes()->create(['organization_id' => $this->org->id, 'type' => 'plan_generation',
+            'provider_id' => $this->mockProvider->id, 'model' => 'slow-model', 'status' => 'succeeded',
+            'started_at' => $start, 'finished_at' => $start->copy()->addSeconds(125), 'requested_by' => $this->users['manager']->id]);
+
+        $report = \App\Support\UsageReport::range(now()->subDay()->toImmutable(), now()->toImmutable());
+        $byProvider = $report['performance']['by_provider']->keyBy('name');
+        $fast = $byProvider[$this->mockProvider->name.' · fast-model'];
+        $this->assertSame(21, $fast['runs']);
+        $this->assertSame(95.0, $fast['success_rate']); // 19/20 lần đã xong, lần đang chờ không tính
+        $this->assertSame(10.5, $fast['avg_seconds']);
+        $this->assertSame(19.0, $fast['p95_seconds']);
+        $this->assertSame(20.0, $fast['max_seconds']);
+        $this->assertSame($this->mockProvider->name.' · slow-model', $report['performance']['by_provider']->first()['name']); // chậm nhất lên đầu
+        $this->assertSame(1, $report['performance']['by_agent']->firstWhere('name', 'AI Manager / khác')['runs']);
+
+        $this->actingAs($this->users['manager'])->get('/reports/usage?preset=7d')->assertOk()
+            ->assertSee('Hiệu năng AI')->assertSee('10,5 giây')->assertSee('2 phút 5 giây')->assertSee('95%');
+    }
+
     public function test_report_includes_video_costs_by_day_month_year(): void
     {
         $this->setUpOrganization();
