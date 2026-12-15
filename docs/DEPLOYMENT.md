@@ -71,7 +71,35 @@ Khôi phục MySQL:
 gunzip -c storage/app/backups/db-20270101-020000.sql.gz | mysql -u <user> -p <database>
 ```
 
-## 6. Mỗi lần cập nhật code
+## 6. Đưa dữ liệu từ local lên production
+
+Có 2 cách, chọn theo mục đích:
+
+**a) Chuyển toàn bộ (lần đầu lên production, ghi đè hết):**
+
+```bash
+# Trên máy local
+php artisan data:export-full                 # tạo storage/app/exports/mkt-agent-full-<ngày>.zip
+php artisan data:export-full --without-files # chỉ DB, không kèm video/ảnh
+
+# Chép file zip lên server (scp/sftp), rồi trên server:
+php artisan data:import-full /duong-dan/mkt-agent-full-<ngày>.zip
+```
+
+- Gói gồm database (trừ hàng đợi job, cache, phiên đăng nhập) và `storage/app/public`.
+- Lệnh nhập hiện thông tin gói, hỏi xác nhận, **tự chạy `db:backup` trước** (backup lỗi thì dừng), xóa các bảng cũ rồi nạp lại, sau đó chạy `migrate --force`, `cache:clear`, `queue:restart`.
+- Cần `mysql` và `mysqldump` trên máy. Windows XAMPP: đặt `BACKUP_MYSQLDUMP` và `BACKUP_MYSQL` trỏ tới `C:/xampp/mysql/bin/...exe`.
+- API key, token fanpage được mã hóa bằng `APP_KEY`. **Dùng cùng `APP_KEY` với local** thì key vẫn đọc được; khác `APP_KEY` thì app tự xóa các key không giải mã được và báo cần nhập lại.
+- Gói chứa dữ liệu thật (người dùng, mật khẩu đã băm, key đã mã hóa): **xóa file zip ở cả hai máy sau khi nhập xong**, không gửi qua kênh công khai.
+
+**b) Chỉ chuyển cấu hình (production đang chạy, không mất dữ liệu):**
+
+Admin vào menu **Chuyển dữ liệu** (`/admin/data-transfer`):
+- Ở local: chọn phần cần xuất (thương hiệu & sản phẩm, kho kiến thức, chiến dịch & KPI, fanpage, cấu hình agent, mẫu video) rồi tải file JSON.
+- Ở production: tải file lên, **xem trước** từng mục sẽ tạo mới / cập nhật / bỏ qua, chọn phần muốn nhập rồi xác nhận.
+- Chỉ thêm và cập nhật (khớp theo tên, mã agent, page ID fanpage), không bao giờ xóa. File JSON không chứa API key, token hay người dùng: fanpage mới ở chế độ đăng thật được tạo ở trạng thái tắt, chờ admin nhập token.
+
+## 7. Mỗi lần cập nhật code
 
 ```bash
 git pull
@@ -81,7 +109,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 php artisan queue:restart     # worker nạp code mới (quan trọng: worker cũ giữ code cũ trong bộ nhớ)
 ```
 
-## 7. Kiểm tra sau khi triển khai
+## 8. Kiểm tra sau khi triển khai
 
 - `https://ten-mien/up` trả về 200.
 - Đăng nhập, tạo 1 video với `VIDEO_PROVIDER=mock`: kịch bản được viết, phim giả lập xong, duyệt rồi đăng lên fanpage giả lập.

@@ -89,6 +89,9 @@
                 @can('users.manage')
                     <a href="{{ route('admin.users') }}" @class(['active' => request()->routeIs('admin.users')])>Người dùng</a>
                 @endcan
+                @can('users.manage')
+                    <a href="{{ route('admin.data_transfer') }}" @class(['active' => request()->routeIs('admin.data_transfer*')])>Chuyển dữ liệu</a>
+                @endcan
                 @can('audit.view')
                     <a href="{{ route('admin.audit') }}" @class(['active' => request()->routeIs('admin.audit')])>Audit Log</a>
                 @endcan

@@ -156,6 +156,10 @@ Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm t
 
 Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): cấu hình `.env` production, Supervisor cho queue worker / bộ lập lịch ([deploy/supervisor/mkt-agent.conf](deploy/supervisor/mkt-agent.conf)), email SMTP, sao lưu `php artisan db:backup` (tự chạy mỗi ngày, giữ 14 bản).
 
+Đưa dữ liệu local lên production (chi tiết ở DEPLOYMENT.md mục 6):
+- **Toàn bộ**: `php artisan data:export-full` ở local → `php artisan data:import-full <file.zip>` trên server (tự backup trước, ghi đè DB + file tải lên).
+- **Chỉ cấu hình**: menu admin **Chuyển dữ liệu** xuất/nhập JSON thương hiệu, kho kiến thức, chiến dịch, fanpage, agent, mẫu video; có xem trước, chỉ thêm/cập nhật, không chứa key hay token.
+
 Độ tin cậy và lưu trữ (PLAN §7.1, §7.2, §10):
 - **Model dự phòng**: trong AI Provider điền "Model dự phòng"; model chính quá tải / mất kết nối sau khi retry thì app tự gọi model dự phòng 1 lần.
 - `php artisan ai:recover-stale` (mỗi 10 phút): AI Run / video / bài đăng bị kẹt do worker dừng giữa chừng được đánh dấu lỗi và báo người dùng; không tự đăng lại.

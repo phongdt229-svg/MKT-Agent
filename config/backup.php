@@ -9,5 +9,7 @@ return [
     'daily_at' => env('BACKUP_DAILY_AT', '02:00'),
     // Đường dẫn mysqldump (Windows XAMPP: C:/xampp/mysql/bin/mysqldump.exe)
     'mysqldump' => env('BACKUP_MYSQLDUMP', 'mysqldump'),
+    // Lệnh mysql để nhập gói dữ liệu (php artisan data:import-full). Windows XAMPP: C:/xampp/mysql/bin/mysql.exe
+    'mysql' => env('BACKUP_MYSQL', 'mysql'),
     'timeout' => (int) env('BACKUP_TIMEOUT', 900),
 ];

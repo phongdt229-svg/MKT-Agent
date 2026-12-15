@@ -180,6 +180,10 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
     Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
     Route::put('admin/budget', [BudgetController::class, 'update'])->name('admin.budget');
+    Route::get('admin/data-transfer', [App\Http\Controllers\Web\DataTransferController::class, 'index'])->name('admin.data_transfer');
+    Route::post('admin/data-transfer/export', [App\Http\Controllers\Web\DataTransferController::class, 'export'])->name('admin.data_transfer.export');
+    Route::post('admin/data-transfer/preview', [App\Http\Controllers\Web\DataTransferController::class, 'preview'])->name('admin.data_transfer.preview');
+    Route::post('admin/data-transfer/import', [App\Http\Controllers\Web\DataTransferController::class, 'import'])->name('admin.data_transfer.import');
     Route::get('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'show'])->name('admin.video_settings');
     Route::put('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'update'])->name('admin.video_settings.update');
     Route::post('admin/video-settings/test', [App\Http\Controllers\Web\VideoSettingsController::class, 'test'])->name('admin.video_settings.test')->middleware('throttle:10,1');
