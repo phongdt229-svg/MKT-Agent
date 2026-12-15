@@ -180,4 +180,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
     Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
     Route::put('admin/budget', [BudgetController::class, 'update'])->name('admin.budget');
+    Route::get('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'show'])->name('admin.video_settings');
+    Route::put('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'update'])->name('admin.video_settings.update');
+    Route::post('admin/video-settings/test', [App\Http\Controllers\Web\VideoSettingsController::class, 'test'])->name('admin.video_settings.test')->middleware('throttle:10,1');
 });

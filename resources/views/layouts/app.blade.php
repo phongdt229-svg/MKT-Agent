@@ -77,6 +77,9 @@
                 @can('providers.view')
                     <a href="{{ route('providers.index') }}" @class(['active' => request()->routeIs('providers.*')])>AI Provider</a>
                 @endcan
+                @can('providers.manage')
+                    <a href="{{ route('admin.video_settings') }}" @class(['active' => request()->routeIs('admin.video_settings*')])>Cấu hình làm phim</a>
+                @endcan
                 @can('reports.view')
                     <a href="{{ route('reports.usage') }}" data-tour="reports" @class(['active' => request()->routeIs('reports.usage*')])>Token &amp; chi phí</a>
                 @endcan

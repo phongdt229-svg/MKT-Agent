@@ -29,9 +29,9 @@ class GeminiVideoGenerator implements VideoGenerator
 
     public function submit(VideoProject $project): string
     {
-        $cfg = config('studio.video.gemini');
+        $cfg = self::settings($project->organization_id);
         if (empty($cfg['api_key'])) {
-            throw new ProviderException('Chưa cấu hình GEMINI_API_KEY trong file .env.', 'GEMINI_KEY_MISSING');
+            throw new ProviderException('Chưa có API key làm phim: Admin nhập ở "Cấu hình làm phim" hoặc đặt GEMINI_API_KEY trong file .env.', 'GEMINI_KEY_MISSING');
         }
 
         $scenes = $project->script['scenes'] ?? [];
@@ -71,9 +71,19 @@ class GeminiVideoGenerator implements VideoGenerator
         return 'gemini-'.$project->id.'-v'.$project->script_version;
     }
 
-    public function check(VideoProject $project, string $jobRef): VideoResult
+    /** Cấu hình làm phim của tổ chức: key nhập trên giao diện được ưu tiên, không có thì lấy GEMINI_API_KEY trong .env. */
+    public static function settings(int $organizationId): array
     {
         $cfg = config('studio.video.gemini');
+        $org = \App\Models\Organization::find($organizationId);
+        $cfg['api_key'] = $org?->videoApiKey() ?? ($cfg['api_key'] ?: null);
+
+        return $cfg;
+    }
+
+    public function check(VideoProject $project, string $jobRef): VideoResult
+    {
+        $cfg = self::settings($project->organization_id);
         $state = $project->video_clips;
         $scenes = $project->script['scenes'] ?? [];
 
