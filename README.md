@@ -148,6 +148,7 @@ Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm t
 ## Đội ngũ Agent AI & tạo Agent từ mô tả
 
 - Menu **🤖 Đội ngũ Agent** (quyền `agents.view`): Agent nào đang làm gì (tự cập nhật mỗi 10 giây, cùng logic với Văn phòng 3D), chỉ số cả đội, thẻ từng Agent (lần chạy, tỷ lệ thành công, thời gian trung bình, việc đang mở, biểu đồ hoạt động), bảng xếp hạng hiệu suất (sản phẩm đầu ra, tỷ lệ làm lại, nhiệm vụ xong / trễ hạn, chi phí mỗi kết quả) và dòng hoạt động gần đây. Bấm tên Agent để xem chi tiết: khối lượng theo ngày, theo loại công việc / model, lỗi thường gặp, nhiệm vụ đang mở, 15 lần chạy gần nhất.
+- **💰 Chi phí theo Agent** (menu Công cụ khác, quyền `reports.view`): chi phí từng Agent gộp theo ngày / tháng / năm, biểu đồ cột chồng theo Agent, bảng tổng (AI viết + làm phim, quy đổi VND, trung bình mỗi kỳ, tỷ trọng), bảng ma trận kỳ × Agent (6 Agent tốn nhất + "Khác", tô kỳ tốn nhất), xem riêng một Agent (lần chạy, thành công / lỗi, token vào / ra theo từng kỳ) và xuất CSV. Chi phí làm phim tính cho Đạo diễn phim AI.
 - **✨ Tạo Agent từ mô tả công việc** (quyền `agents.manage`): nhập mô tả → hệ thống soạn bản nháp (tên, mã, vai trò, năng lực, hướng dẫn, input/output schema) rồi điền sẵn form "Thêm Agent" để người dùng kiểm tra và bấm Lưu. Hai cách: *Mẫu tự động* (không gọi AI, miễn phí) hoặc *AI soạn* (AI Manager, ghi AI Run, tính ngân sách; AI lỗi thì tự dùng bản theo mẫu).
 
 ## Kho kiến thức, mẫu video, tạo hàng loạt, ước tính chi phí

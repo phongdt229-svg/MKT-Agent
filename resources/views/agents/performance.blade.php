@@ -41,9 +41,14 @@
                     <a href="{{ route('agents.performance', [$agent, 'period' => $k]) }}" @class(['on' => $period === $k])>{{ $label }}</a>
                 @endforeach
             </nav>
-            @can('agents.manage')
-                <a class="btn btn-sm btn-secondary" href="{{ route('agents.edit', $agent) }}">⚙️ Cấu hình Agent</a>
-            @endcan
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+                @can('reports.view')
+                    <a class="btn btn-sm btn-secondary" href="{{ route('reports.agent_costs', ['agent' => $agent->id, 'preset' => '30d']) }}">💰 Chi phí theo ngày / tháng / năm</a>
+                @endcan
+                @can('agents.manage')
+                    <a class="btn btn-sm btn-secondary" href="{{ route('agents.edit', $agent) }}">⚙️ Cấu hình Agent</a>
+                @endcan
+            </div>
         </div>
     </div>
     <div class="ad-kpis">

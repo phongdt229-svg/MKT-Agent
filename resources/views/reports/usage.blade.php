@@ -47,7 +47,8 @@
         <h1>📊 Token & chi phí AI</h1>
         <p class="muted">Từ {{ $report['from']->format('d/m/Y') }} đến {{ $report['to']->format('d/m/Y') }} · gồm chi phí <strong>AI viết</strong> (theo token) và <strong>làm phim AI</strong> (theo giây video).</p>
     </div>
-    <div style="display:flex;gap:8px"><a class="btn btn-secondary" href="{{ route('reports.estimate') }}">🧮 Ước tính chi phí</a>
+    <div style="display:flex;gap:8px"><a class="btn btn-secondary" href="{{ route('reports.agent_costs', $query) }}">💰 Chi phí theo Agent</a>
+    <a class="btn btn-secondary" href="{{ route('reports.estimate') }}">🧮 Ước tính chi phí</a>
     <a class="btn btn-secondary" href="{{ route('reports.usage.export', $query) }}">⬇ Xuất CSV</a></div>
 </div>
 

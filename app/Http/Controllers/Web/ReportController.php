@@ -117,7 +117,7 @@ class ReportController extends Controller
         ]);
     }
 
-    private function group(Request $request, CarbonImmutable $from, CarbonImmutable $to): string
+    protected function group(Request $request, CarbonImmutable $from, CarbonImmutable $to): string
     {
         $days = $from->diffInDays($to) + 1;
         $group = $request->query('group');
@@ -129,7 +129,7 @@ class ReportController extends Controller
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: string} */
-    private function range(Request $request): array
+    protected function range(Request $request): array
     {
         $today = CarbonImmutable::today();
         $preset = $request->query('preset', '30d');

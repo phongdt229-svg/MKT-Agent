@@ -218,12 +218,12 @@ class UsageReport
             ->orderBy('created_at')->get();
     }
 
-    private static function bucket(\DateTimeInterface $t, string $group): string
+    public static function bucket(\DateTimeInterface $t, string $group): string
     {
         return $t->format(match ($group) { 'year' => 'Y', 'month' => 'Y-m', default => 'Y-m-d' });
     }
 
-    private static function bucketLabel(\DateTimeInterface $t, string $group, bool $long): string
+    public static function bucketLabel(\DateTimeInterface $t, string $group, bool $long): string
     {
         return match ($group) {
             'year' => ($long ? 'Năm ' : '').$t->format('Y'),

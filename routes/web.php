@@ -184,6 +184,8 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
 
     Route::get('reports/usage', [ReportController::class, 'usage'])->name('reports.usage');
     Route::get('reports/usage/export', [ReportController::class, 'export'])->name('reports.usage.export');
+    Route::get('reports/agent-costs', [App\Http\Controllers\Web\AgentCostController::class, 'index'])->name('reports.agent_costs');
+    Route::get('reports/agent-costs/export', [App\Http\Controllers\Web\AgentCostController::class, 'exportCsv'])->name('reports.agent_costs.export');
     Route::put('admin/budget', [BudgetController::class, 'update'])->name('admin.budget');
     Route::get('admin/data-transfer', [App\Http\Controllers\Web\DataTransferController::class, 'index'])->name('admin.data_transfer');
     Route::post('admin/data-transfer/export', [App\Http\Controllers\Web\DataTransferController::class, 'export'])->name('admin.data_transfer.export');
