@@ -106,3 +106,6 @@ Illuminate\Support\Facades\Schedule::command('ai:recover-stale')->everyTenMinute
 
 // Chính sách lưu trữ (config/retention.php): dọn dữ liệu cũ mỗi ngày
 Illuminate\Support\Facades\Schedule::command('data:prune')->dailyAt('03:00')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();
+
+// Chỉ giữ file video trong VIDEO_RETENTION_DAYS ngày gần nhất (mặc định và tối đa 30) trên kho lưu trữ video
+Illuminate\Support\Facades\Schedule::command('video:prune')->dailyAt('03:30')->timezone('Asia/Ho_Chi_Minh')->withoutOverlapping();

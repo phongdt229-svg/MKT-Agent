@@ -31,6 +31,13 @@
         <!-- Test không bao giờ dùng key/dịch vụ AI thật từ .env -->
         <env name="VIDEO_PROVIDER" value="mock" force="true"/>
         <env name="GEMINI_API_KEY" value="" force="true"/>
+        <env name="VIDEO_STORAGE_DISK" value="public" force="true"/>
+        <env name="VIDEO_RETENTION_DAYS" value="30" force="true"/>
+        <env name="R2_ACCESS_KEY_ID" value="" force="true"/>
+        <env name="R2_SECRET_ACCESS_KEY" value="" force="true"/>
+        <env name="R2_BUCKET" value="test-bucket" force="true"/>
+        <env name="R2_ENDPOINT" value="http://127.0.0.1:9" force="true"/>
+        <env name="R2_PUBLIC_URL" value="https://cdn.invalid" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

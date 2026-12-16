@@ -99,7 +99,31 @@ Admin vào menu **Chuyển dữ liệu** (`/admin/data-transfer`):
 - Ở production: tải file lên, **xem trước** từng mục sẽ tạo mới / cập nhật / bỏ qua, chọn phần muốn nhập rồi xác nhận.
 - Chỉ thêm và cập nhật (khớp theo tên, mã agent, page ID fanpage), không bao giờ xóa. File JSON không chứa API key, token hay người dùng: fanpage mới ở chế độ đăng thật được tạo ở trạng thái tắt, chờ admin nhập token.
 
-## 7. Mỗi lần cập nhật code
+## 7. Lưu video trên Cloudflare R2 (server ít dung lượng)
+
+Mỗi video 2 phút 720p chiếm khoảng 40–45 MB (từng cảnh + file đã ghép). Để server web không tốn dung lượng, lưu video trên Cloudflare R2 (10 GB đầu miễn phí, sau đó khoảng $0,015/GB/tháng, không tính phí tải về):
+
+1. Cloudflare → R2 → tạo bucket (vd. `mkt-videos`) → **Settings → Public access**: bật r2.dev hoặc gắn domain riêng (vd. `video.ten-mien.vn`).
+2. R2 → **Manage API tokens** → tạo token quyền *Object Read & Write* cho bucket đó → lấy Access Key ID, Secret, endpoint `https://<account_id>.r2.cloudflarestorage.com`.
+3. Trong `.env` trên server:
+
+```env
+VIDEO_STORAGE_DISK=r2
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=mkt-videos
+R2_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com
+R2_PUBLIC_URL=https://pub-xxxx.r2.dev
+```
+
+4. `php artisan config:cache && php artisan queue:restart`, rồi vào **Cấu hình làm phim → Kiểm tra kết nối kho lưu trữ**.
+5. Chuyển video cũ: `php artisan video:move-to-cloud --dry-run` (xem trước) → `php artisan video:move-to-cloud` → mở vài video kiểm tra → `php artisan video:move-to-cloud --delete-local` (chỉ xóa file đã có bản sao cùng dung lượng trên R2).
+
+Tự xóa video cũ: mặc định chỉ giữ file video **30 ngày gần nhất** (`VIDEO_RETENTION_DAYS`, tối đa 30, `0` = tắt), bộ lập lịch chạy `php artisan video:prune` lúc 03:30 mỗi ngày. Kịch bản, caption, số liệu vẫn giữ; không xóa video đang làm phim / đang đăng / đã hẹn giờ. Xem trước: `php artisan video:prune --dry-run`. Admin cũng có nút **Xem trước / Xóa ngay** trong Cấu hình làm phim.
+
+Ghi chú: ffmpeg vẫn cần trên server để ghép cảnh (làm trong `storage/app/tmp`, xong tự xóa). Khi đăng fanpage, Facebook tự tải video qua link R2. Video mới nằm trong thư mục có mã khó đoán (`studio/<id>-<mã>/...`) nên không dò được link video chưa duyệt; mã sinh từ `APP_KEY`, giữ nguyên `APP_KEY` khi chuyển server. Thư viện file (ảnh/tài liệu tải lên) vẫn lưu trên server.
+
+## 8. Mỗi lần cập nhật code
 
 ```bash
 git pull
@@ -109,7 +133,7 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 php artisan queue:restart     # worker nạp code mới (quan trọng: worker cũ giữ code cũ trong bộ nhớ)
 ```
 
-## 8. Kiểm tra sau khi triển khai
+## 9. Kiểm tra sau khi triển khai
 
 - `https://ten-mien/up` trả về 200.
 - Đăng nhập, tạo 1 video với `VIDEO_PROVIDER=mock`: kịch bản được viết, phim giả lập xong, duyệt rồi đăng lên fanpage giả lập.

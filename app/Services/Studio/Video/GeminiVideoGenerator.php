@@ -3,13 +3,13 @@
 namespace App\Services\Studio\Video;
 
 use App\Support\AiBudget;
+use App\Support\VideoStorage;
 use App\Models\VideoProject;
 use App\Models\VideoUsage;
 use App\Services\Ai\ProviderException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
 
 /**
@@ -137,11 +137,11 @@ class GeminiVideoGenerator implements VideoGenerator
                 return VideoResult::processing();
             }
 
-            $path = sprintf('studio/%d/v%d/scene-%02d.mp4', $project->id, $state['version'], $i + 1);
-            Storage::disk('public')->put($path, $bytes);
+            $path = sprintf('%s/scene-%02d.mp4', VideoStorage::dir($project->id, $state['version']), $i + 1);
+            VideoStorage::put($path, $bytes);
             $state['clips'][$i] = [
                 'status' => 'done', 'seconds' => $clip['seconds'], 'path' => $path,
-                'url' => Storage::disk('public')->url($path), 'bytes' => strlen($bytes),
+                'url' => VideoStorage::url($path), 'bytes' => strlen($bytes),
             ];
             $clipCost = round($clip['seconds'] * self::ratePerSecond($state['resolution']), 4);
             $state['cost_usd'] = round(($state['cost_usd'] ?? 0) + $clipCost, 4);
@@ -255,8 +255,6 @@ class GeminiVideoGenerator implements VideoGenerator
     /** Ghép các đoạn thành 1 file bằng ffmpeg (dùng chung cho các dịch vụ làm phim theo cảnh). Trả [url|null, ghi chú]. */
     public static function mergeClips(VideoProject $project, array $state): array
     {
-        $disk = Storage::disk('public');
-        $dir = sprintf('studio/%d/v%d', $project->id, $state['version']);
         if (count($state['clips']) === 1) {
             return [$state['clips'][0]['url'], null];
         }
@@ -266,16 +264,22 @@ class GeminiVideoGenerator implements VideoGenerator
             return [null, 'Chưa cài ffmpeg nên chưa ghép được thành 1 file. Các cảnh vẫn xem được lần lượt; cài ffmpeg (FFMPEG_PATH) rồi bấm "Làm lại phim" để ghép (không tốn phí tạo lại).'];
         }
 
-        $list = collect($state['clips'])->map(fn ($c) => "file '".str_replace("'", "'\\''", str_replace('\\', '/', $disk->path($c['path'])))."'")->implode("\n");
-        $disk->put("{$dir}/list.txt", $list);
-        $process = new Process([$ffmpeg, '-y', '-f', 'concat', '-safe', '0', '-i', $disk->path("{$dir}/list.txt"), '-c', 'copy', $disk->path("{$dir}/final.mp4")]);
-        $process->setTimeout(300);
-        $process->run();
-        if (! $process->isSuccessful() || ! $disk->exists("{$dir}/final.mp4")) {
-            return [null, 'ffmpeg ghép video thất bại: '.mb_substr(trim($process->getErrorOutput()), -300)];
-        }
+        // ffmpeg cần file trên ổ cứng: làm trong thư mục tạm (kể cả khi video lưu trên kho đám mây) rồi tải file ghép lên
+        $final = VideoStorage::dir($project->id, $state['version']).'/final.mp4';
 
-        return [$disk->url("{$dir}/final.mp4"), null];
+        return VideoStorage::withLocalFiles(array_column($state['clips'], 'path'), function (string $tmp, array $files) use ($ffmpeg, $final) {
+            $list = collect($files)->map(fn ($f) => "file '".str_replace("'", "'\\''", str_replace('\\', '/', $f))."'")->implode("\n");
+            file_put_contents("{$tmp}/list.txt", $list);
+            $process = new Process([$ffmpeg, '-y', '-f', 'concat', '-safe', '0', '-i', "{$tmp}/list.txt", '-c', 'copy', '-movflags', '+faststart', "{$tmp}/final.mp4"]);
+            $process->setTimeout(300);
+            $process->run();
+            if (! $process->isSuccessful() || ! is_file("{$tmp}/final.mp4")) {
+                return [null, 'ffmpeg ghép video thất bại: '.mb_substr(trim($process->getErrorOutput()), -300)];
+            }
+            VideoStorage::upload("{$tmp}/final.mp4", $final);
+
+            return [VideoStorage::url($final).'?v='.time(), null];
+        });
     }
 
     private function prompt(VideoProject $project, array $scene, int $index, int $count): string

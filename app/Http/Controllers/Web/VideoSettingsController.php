@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Services\AuditLogger;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use App\Support\VideoStorage;
 
 /**
  * Cấu hình làm phim: Admin nhập API key Gemini làm phim của tổ chức trên giao diện.
@@ -24,7 +27,43 @@ class VideoSettingsController extends Controller
             'cfg' => config('studio.video.gemini'),
             'driver' => config('studio.video.driver'),
             'envKey' => (bool) config('studio.video.gemini.api_key'),
+            'storage' => [
+                'disk' => VideoStorage::diskName(),
+                'cloud' => VideoStorage::isCloud(),
+                'bucket' => config('filesystems.disks.'.VideoStorage::diskName().'.bucket'),
+                'public_url' => config('filesystems.disks.'.VideoStorage::diskName().'.url'),
+                'local_mb' => round(collect(Storage::disk('public')->allFiles('studio'))->sum(fn ($f) => Storage::disk('public')->size($f)) / 1048576, 1),
+                'check' => session('storage_check'),
+            ],
         ]);
+    }
+
+    /** Kiểm tra kho lưu video: ghi, đọc, xóa 1 file nhỏ. */
+    public function testStorage(Request $request)
+    {
+        Gate::authorize('providers.manage');
+        $result = VideoStorage::check();
+        AuditLogger::log('video_settings.storage_tested', $request->user()->organization, ['disk' => VideoStorage::diskName(), 'ok' => $result['ok']]);
+
+        return back()->with('storage_check', $result);
+    }
+
+    /** Nút "Xem trước" / "Xóa ngay": xóa file video cũ hơn N ngày (1–30) trên kho lưu trữ video. */
+    public function prune(Request $request)
+    {
+        Gate::authorize('providers.manage');
+        $data = $request->validate([
+            'days' => ['required', 'integer', 'min:1', 'max:'.config('studio.retention_max_days', 30)],
+            'mode' => ['required', 'in:preview,delete'],
+        ]);
+        $preview = $data['mode'] === 'preview';
+        Artisan::call('video:prune', ['--days' => (int) $data['days'], '--dry-run' => $preview]);
+        $lines = array_values(array_filter(array_map(fn ($l) => trim(str_replace('[Xem trước] ', '', $l)), preg_split('/\R/', Artisan::output()))));
+        if (! $preview) {
+            AuditLogger::log('video_settings.videos_pruned', $request->user()->organization, ['days' => (int) $data['days'], 'disk' => VideoStorage::diskName(), 'result' => end($lines) ?: '']);
+        }
+
+        return back()->with('prune_result', ['preview' => $preview, 'days' => (int) $data['days'], 'lines' => $lines]);
     }
 
     public function update(Request $request)

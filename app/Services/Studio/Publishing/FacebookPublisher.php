@@ -2,6 +2,7 @@
 
 namespace App\Services\Studio\Publishing;
 
+use App\Support\VideoStorage;
 use App\Models\MediaAsset;
 use App\Models\SocialAccount;
 use App\Models\SocialPost;
@@ -11,7 +12,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Đăng video lên fanpage qua Facebook Graph API (POST /{page-id}/videos).
@@ -36,7 +36,7 @@ class FacebookPublisher implements Publisher
             'title' => $project->script['title'] ?? $project->title,
             'description' => $project->fullCaption(),
         ];
-        $localPath = $this->localPath($project->video_url);
+        $localPath = VideoStorage::localPathForUrl($project->video_url); // kho đám mây → null → Facebook tự tải qua file_url
 
         if ($localPath) {
             if (filesize($localPath) > 1024 ** 3) {
@@ -132,21 +132,6 @@ class FacebookPublisher implements Publisher
         $base = $video ? config('studio.facebook.graph_video_url') : config('studio.facebook.graph_url');
 
         return rtrim($base, '/').'/'.config('studio.facebook.graph_version').'/'.ltrim($path, '/');
-    }
-
-    /** Nếu video_url trỏ tới file trong storage/app/public của app này thì trả đường dẫn file trên đĩa. */
-    private function localPath(string $url): ?string
-    {
-        $prefix = rtrim(Storage::disk('public')->url(''), '/').'/';
-        if (! str_starts_with($url, $prefix)) {
-            return null;
-        }
-        $relative = rawurldecode(substr($url, strlen($prefix)));
-        if ($relative === '' || str_contains($relative, '..')) {
-            return null;
-        }
-
-        return Storage::disk('public')->exists($relative) ? Storage::disk('public')->path($relative) : null;
     }
 
     /** @param  callable(): Response  $call */

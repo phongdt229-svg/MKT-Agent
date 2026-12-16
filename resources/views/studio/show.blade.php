@@ -97,7 +97,7 @@
 
 @if($video->status === 'awaiting_manual')
     @include('partials.manual_publish', ['what' => 'video', 'account' => $video->socialAccount, 'text' => $video->fullCaption(),
-        'files' => $video->video_url ? [$video->video_url] : collect($video->video_clips['clips'] ?? [])->where('status', 'done')->pluck('url')->all(),
+        'files' => ! empty($video->video_clips['video_pruned_at']) ? [] : ($video->video_url ? [$video->video_url] : collect($video->video_clips['clips'] ?? [])->where('status', 'done')->pluck('url')->all()),
         'action' => route('studio.mark_published', $video)])
 @endif
 
@@ -107,7 +107,10 @@
         <div class="card">
             <h2>Video</h2>
             @php $clips = collect($video->video_clips['clips'] ?? [])->where('status', 'done')->values(); @endphp
-            @if($video->video_url && ! $video->video_is_mock)
+            @if(! empty($video->video_clips['video_pruned_at']))
+                <div class="alert alert-ai">🗑️ File video đã tự xóa ngày {{ \Illuminate\Support\Carbon::parse($video->video_clips['video_pruned_at'])->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y') }}
+                    (kho lưu trữ chỉ giữ video {{ config('studio.retention_days') }} ngày gần nhất). Kịch bản, caption và số liệu vẫn còn.</div>
+            @elseif($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
                 @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'manual' => 'Clip tự làm'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
             @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())

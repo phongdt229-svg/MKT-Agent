@@ -47,6 +47,21 @@ return [
             'report' => false,
         ],
 
+        // Cloudflare R2 (S3-compatible) để lưu video: 10 GB đầu miễn phí, không tính phí băng thông tải về.
+        // R2_PUBLIC_URL = domain công khai của bucket (r2.dev hoặc domain riêng) để trình duyệt phát và Facebook tải video.
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'), // https://<account_id>.r2.cloudflarestorage.com
+            'url' => env('R2_PUBLIC_URL'),
+            'use_path_style_endpoint' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

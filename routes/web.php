@@ -193,5 +193,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('admin/data-transfer/import', [App\Http\Controllers\Web\DataTransferController::class, 'import'])->name('admin.data_transfer.import');
     Route::get('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'show'])->name('admin.video_settings');
     Route::put('admin/video-settings', [App\Http\Controllers\Web\VideoSettingsController::class, 'update'])->name('admin.video_settings.update');
+    Route::post('admin/video-settings/storage-test', [App\Http\Controllers\Web\VideoSettingsController::class, 'testStorage'])->name('admin.video_settings.storage_test')->middleware('throttle:10,1');
+    Route::post('admin/video-settings/prune', [App\Http\Controllers\Web\VideoSettingsController::class, 'prune'])->name('admin.video_settings.prune')->middleware('throttle:10,1');
     Route::post('admin/video-settings/test', [App\Http\Controllers\Web\VideoSettingsController::class, 'test'])->name('admin.video_settings.test')->middleware('throttle:10,1');
 });

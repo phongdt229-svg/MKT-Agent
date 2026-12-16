@@ -14,6 +14,15 @@ return [
     'video_agent_code' => 'video_producer',
     'publisher_agent_code' => 'fanpage_manager',
 
+    // Nơi lưu file video (cảnh phim + video đã ghép): "public" = ổ cứng server; "r2" = Cloudflare R2 (hoặc "s3")
+    // để server không tốn dung lượng. Xem config/filesystems.php và docs/DEPLOYMENT.md.
+    'storage_disk' => env('VIDEO_STORAGE_DISK', 'public'),
+
+    // Chỉ giữ file video (cảnh + video đã ghép) trong N ngày gần nhất (tối đa 30); file cũ hơn tự xóa mỗi đêm (lệnh video:prune).
+    // Kịch bản, caption, lịch sử, số liệu vẫn giữ. 0 = không tự xóa.
+    'retention_max_days' => 30,
+    'retention_days' => min(30, max(0, (int) env('VIDEO_RETENTION_DAYS', 30))),
+
     'aspect_ratios' => ['16:9' => 'Ngang 16:9'],
     'default_duration' => 120,
     // 10 giây = 1 cảnh duy nhất: rẻ nhất để thử dịch vụ làm phim thật (Gemini 360p ≈ $0.23)

@@ -162,6 +162,8 @@ Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm t
 
 Xem [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): cấu hình `.env` production, Supervisor cho queue worker / bộ lập lịch ([deploy/supervisor/mkt-agent.conf](deploy/supervisor/mkt-agent.conf)), email SMTP, sao lưu `php artisan db:backup` (tự chạy mỗi ngày, giữ 14 bản).
 
+Lưu video trên **Cloudflare R2** thay vì ổ cứng server (`VIDEO_STORAGE_DISK=r2`, chi tiết ở DEPLOYMENT.md mục 7): kiểm tra kết nối trong **Cấu hình làm phim**, chuyển video cũ bằng `php artisan video:move-to-cloud`.
+
 Đưa dữ liệu local lên production (chi tiết ở DEPLOYMENT.md mục 6):
 - **Toàn bộ**: `php artisan data:export-full` ở local → `php artisan data:import-full <file.zip>` trên server (tự backup trước, ghi đè DB + file tải lên).
 - **Chỉ cấu hình**: menu admin **Chuyển dữ liệu** xuất/nhập JSON thương hiệu, kho kiến thức, chiến dịch, fanpage, agent, mẫu video; có xem trước, chỉ thêm/cập nhật, không chứa key hay token.

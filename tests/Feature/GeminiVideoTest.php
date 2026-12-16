@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use App\Support\VideoStorage;
 use Tests\Concerns\SetsUpOrganization;
 use Tests\TestCase;
 
@@ -72,7 +73,7 @@ class GeminiVideoTest extends TestCase
         $this->assertCount($scenes, collect($video->video_clips['clips'])->where('status', 'done'));
         $this->assertStringContainsString('ffmpeg', $video->video_clips['merge_note']);
         $this->assertGreaterThan(0, (float) $video->video_cost_usd);
-        Storage::disk('public')->assertExists("studio/{$video->id}/v{$video->script_version}/scene-01.mp4");
+        Storage::disk('public')->assertExists(VideoStorage::dir($video->id, $video->script_version).'/scene-01.mp4');
 
         Http::assertSentCount($scenes);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/v1beta/interactions')
@@ -113,9 +114,9 @@ class GeminiVideoTest extends TestCase
         $scenes = count($video->script['scenes']);
 
         $this->assertSame('pending_approval', $video->status, (string) $video->last_error);
-        $final = "studio/{$video->id}/v{$video->script_version}/final.mp4";
+        $final = VideoStorage::dir($video->id, $video->script_version).'/final.mp4';
         Storage::disk('public')->assertExists($final);
-        $this->assertSame(Storage::disk('public')->url($final), $video->video_url);
+        $this->assertStringStartsWith(Storage::disk('public')->url($final).'?v=', $video->video_url);
         $this->assertNull($video->video_clips['merge_note']);
 
         $probe = new \Symfony\Component\Process\Process([preg_replace('/ffmpeg(.exe)?$/i', 'ffprobe$1', $ffmpeg), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', Storage::disk('public')->path($final)]);

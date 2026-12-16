@@ -2,6 +2,7 @@
 
 namespace App\Services\Studio;
 
+use App\Support\VideoStorage;
 use App\Services\Studio\Video\ClipMerger;
 use App\Services\Studio\Video\GeminiVideoGenerator;
 use App\Models\MediaAsset;
@@ -397,16 +398,16 @@ class StudioService
 
         $state = $this->manualState($project);
         $ext = strtolower(pathinfo($asset->path, PATHINFO_EXTENSION)) ?: 'mp4';
-        $path = sprintf('studio/%d/v%d/scene-%02d-own.%s', $project->id, $state['version'], $index + 1, $ext);
+        $path = sprintf('%s/scene-%02d-own.%s', VideoStorage::dir($project->id, $state['version']), $index + 1, $ext);
         $stream = Storage::disk($asset->disk)->readStream($asset->path);
-        Storage::disk('public')->put($path, $stream);
+        VideoStorage::put($path, $stream);
         if (is_resource($stream)) {
             fclose($stream);
         }
         $seconds = (int) round($asset->duration ?: ($scenes[$index]['duration_seconds'] ?? 5));
         $state['clips'][$index] = [
             'status' => 'done', 'seconds' => max(1, $seconds), 'path' => $path, 'source' => 'upload', 'media_id' => $asset->id,
-            'url' => Storage::disk('public')->url($path).'?v='.time(), 'bytes' => $asset->size,
+            'url' => VideoStorage::url($path).'?v='.time(), 'bytes' => $asset->size,
         ];
         $project->update(['video_clips' => $state, 'last_error' => null]);
         AuditLogger::log('video.clip_attached', $project, ['scene' => $index + 1, 'media_id' => $asset->id]);
