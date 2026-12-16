@@ -3,7 +3,13 @@
 @section('content')
 <div class="page-head">
     <div><h1>Agent Registry</h1><p class="muted">Danh mục AI Agent được phép sử dụng. AI Manager chỉ chọn Agent đang bật và có Provider hoạt động.</p></div>
-    @can('agents.manage')<a class="btn" href="{{ route('agents.create') }}">+ Thêm Agent</a>@endcan
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn btn-secondary" href="{{ route('agents.dashboard') }}">📊 Đội ngũ &amp; hiệu suất</a>
+        @can('agents.manage')
+            <a class="btn btn-secondary" href="{{ route('agents.generate') }}">✨ Tạo từ mô tả công việc</a>
+            <a class="btn" href="{{ route('agents.create') }}">+ Thêm Agent</a>
+        @endcan
+    </div>
 </div>
 <div class="card table-wrap">
     @if($agents->isEmpty())

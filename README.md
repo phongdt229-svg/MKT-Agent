@@ -145,6 +145,11 @@ Tài khoản admin riêng cho máy local khai báo trong `.env`: `DEMO_ADMIN_EMA
 
 Menu **📊 Token & chi phí** (quyền `reports.view`: Admin, Manager, Kiểm toán): tổng chi phí (USD và quy đổi VND), token vào/ra, tỷ lệ thành công, mức dùng ngân sách tháng, biểu đồ theo ngày, phân tích theo model / Agent / loại công việc / người yêu cầu / chiến dịch, 10 lần chạy tốn nhất, **hiệu năng AI** (thời gian phản hồi trung bình / 95% / chậm nhất và tỷ lệ thành công theo Provider·model và Agent, PLAN §7.4) và xuất CSV. Bảng giá model ở `config/ai.php`, tỷ giá ở `AI_USD_VND_RATE`.
 
+## Đội ngũ Agent AI & tạo Agent từ mô tả
+
+- Menu **🤖 Đội ngũ Agent** (quyền `agents.view`): Agent nào đang làm gì (tự cập nhật mỗi 10 giây, cùng logic với Văn phòng 3D), chỉ số cả đội, thẻ từng Agent (lần chạy, tỷ lệ thành công, thời gian trung bình, việc đang mở, biểu đồ hoạt động), bảng xếp hạng hiệu suất (sản phẩm đầu ra, tỷ lệ làm lại, nhiệm vụ xong / trễ hạn, chi phí mỗi kết quả) và dòng hoạt động gần đây. Bấm tên Agent để xem chi tiết: khối lượng theo ngày, theo loại công việc / model, lỗi thường gặp, nhiệm vụ đang mở, 15 lần chạy gần nhất.
+- **✨ Tạo Agent từ mô tả công việc** (quyền `agents.manage`): nhập mô tả → hệ thống soạn bản nháp (tên, mã, vai trò, năng lực, hướng dẫn, input/output schema) rồi điền sẵn form "Thêm Agent" để người dùng kiểm tra và bấm Lưu. Hai cách: *Mẫu tự động* (không gọi AI, miễn phí) hoặc *AI soạn* (AI Manager, ghi AI Run, tính ngân sách; AI lỗi thì tự dùng bản theo mẫu).
+
 ## Kho kiến thức, mẫu video, tạo hàng loạt, ước tính chi phí
 
 - **Kho kiến thức** (`/knowledge`): dán hoặc tải file .txt / .md / .csv (FAQ, chính sách, mô tả sản phẩm, bảng giá). Khi viết kịch bản, caption, kế hoạch hay làm nhiệm vụ, app tự chọn tối đa 4 tài liệu liên quan nhất theo từ khóa trong tiêu đề / brief (không gọi AI, tối đa ~6.000 ký tự) và gửi kèm prompt. Ô "Thử tra cứu" cho xem trước AI sẽ nhận tài liệu nào.

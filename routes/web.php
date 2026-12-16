@@ -167,6 +167,11 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::resource('fanpages', FanpageController::class)->except(['show', 'destroy'])->parameters(['fanpages' => 'fanpage']);
     Route::post('fanpages/{fanpage}/test', [FanpageController::class, 'test'])->name('fanpages.test')->middleware('throttle:ai');
 
+    Route::get('agents/generate', [AgentController::class, 'generateForm'])->name('agents.generate');
+    Route::post('agents/generate', [AgentController::class, 'generate'])->name('agents.generate.store')->middleware('throttle:ai');
+    Route::get('agents/dashboard', [App\Http\Controllers\Web\AgentDashboardController::class, 'index'])->name('agents.dashboard');
+    Route::get('agents/dashboard/live', [App\Http\Controllers\Web\AgentDashboardController::class, 'live'])->name('agents.dashboard.live');
+    Route::get('agents/{agent}/performance', [App\Http\Controllers\Web\AgentDashboardController::class, 'show'])->name('agents.performance');
     Route::resource('agents', AgentController::class)->except(['show', 'destroy']);
     Route::resource('providers', ProviderController::class)->except(['show', 'destroy']);
     Route::post('providers/{provider}/test', [ProviderController::class, 'test'])->name('providers.test')->middleware('throttle:ai');

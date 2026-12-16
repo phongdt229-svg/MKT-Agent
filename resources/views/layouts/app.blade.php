@@ -17,7 +17,7 @@
         $canStudio = $can('studio.produce', 'approvals.decide');
         $pendingNav = $u->hasPermission('approvals.decide') ? \App\Models\Approval::where('status', 'pending')->count() : 0;
         // Mục ít dùng nằm trong "Công cụ khác"; tự mở khi đang ở một trang trong đó.
-        $moreOpen = request()->routeIs('office', 'tasks.*', 'ai.*', 'links.*', 'reports.channels', 'reports.usage*', 'reports.estimate', 'agents.*', 'providers.*', 'admin.*');
+        $moreOpen = request()->routeIs('office', 'tasks.*', 'ai.*', 'links.*', 'reports.channels', 'reports.usage*', 'reports.estimate', 'agents.index', 'agents.create', 'agents.edit', 'providers.*', 'admin.*');
     @endphp
     <aside class="sidebar">
         <a class="brand" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }} — Trang chủ">@include('partials.logo', ['size' => 32])</a>
@@ -39,6 +39,9 @@
             @if($can('reports.view', 'studio.produce', 'approvals.decide'))
                 <a href="{{ route('reports.performance') }}" data-tour="performance" @class(['active' => request()->routeIs('reports.performance')])><span class="ni">📈</span>Hiệu quả bài đăng</a>
             @endif
+            @can('agents.view')
+                <a href="{{ route('agents.dashboard') }}" @class(['active' => request()->routeIs('agents.dashboard', 'agents.performance')])><span class="ni">🤖</span>Đội ngũ Agent</a>
+            @endcan
             @if($can('campaigns.manage', 'approvals.decide'))
                 <a href="{{ route('leads.index') }}" @class(['active' => request()->routeIs('leads.*')])><span class="ni">🧲</span>Khách tiềm năng</a>
             @endif
@@ -72,7 +75,7 @@
                 @endif
                 <a href="{{ route('ai.runs.index') }}" @class(['active' => request()->routeIs('ai.runs.*')])>Lịch sử AI Run</a>
                 @can('agents.view')
-                    <a href="{{ route('agents.index') }}" @class(['active' => request()->routeIs('agents.*')])>Agent AI</a>
+                    <a href="{{ route('agents.index') }}" @class(['active' => request()->routeIs('agents.index', 'agents.create', 'agents.edit')])>Agent AI</a>
                 @endcan
                 @can('providers.view')
                     <a href="{{ route('providers.index') }}" @class(['active' => request()->routeIs('providers.*')])>AI Provider</a>

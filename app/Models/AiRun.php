@@ -29,6 +29,7 @@ class AiRun extends Model
         'task_execution' => 'Agent thực hiện nhiệm vụ',
         'task_revision' => 'Agent làm lại nhiệm vụ',
         'post_caption' => 'Viết caption bài đăng',
+        'agent_draft' => 'Soạn cấu hình Agent mới',
     ];
 
     protected $fillable = [

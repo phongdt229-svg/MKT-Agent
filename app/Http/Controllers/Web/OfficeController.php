@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Models\Agent;
 use App\Models\AiPlan;
-use App\Models\AiRun;
 use App\Models\Approval;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\VideoProject;
+use App\Support\AgentLiveStatus;
 use App\Support\OfficeTheme;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -20,14 +19,7 @@ use Illuminate\Support\Collection;
  */
 class OfficeController extends Controller
 {
-    public const STATUS_LABELS = [
-        'working' => 'Đang làm việc',
-        'thinking' => 'Đang lập kế hoạch',
-        'reviewing' => 'Chờ kiểm tra',
-        'blocked' => 'Bị chặn',
-        'idle' => 'Đang rảnh',
-        'offline' => 'Đã tắt',
-    ];
+    public const STATUS_LABELS = AgentLiveStatus::LABELS;
 
     public function index(Request $request)
     {
@@ -43,63 +35,26 @@ class OfficeController extends Controller
     public function state(Request $request)
     {
         $user = $request->user();
-        $openTasks = Task::visibleTo($user)->whereIn('status', ['todo', 'in_progress', 'review', 'blocked'])
-            ->with('campaign:id,name')->orderBy('due_at')->get();
-
-        $activeRuns = AiRun::whereIn('status', ['queued', 'running'])->with('plan:id,title', 'videoProject:id,title', 'task:id,title')->get();
-        $videos = VideoProject::whereIn('status', ['rendering', 'publishing', 'pending_approval'])->orderBy('id')->get(['id', 'title', 'status']);
+        $openTasks = AgentLiveStatus::openTasks($user);
+        $activeRuns = AgentLiveStatus::activeRuns();
         $managerCode = config('ai.manager_agent_code');
+        $studioCodes = [config('studio.script_agent_code'), config('studio.video_agent_code'), config('studio.publisher_agent_code')];
 
-        $agents = Agent::with('provider')->orderBy('id')->get()->map(function (Agent $a) use ($openTasks, $activeRuns, $managerCode, $videos) {
-            $tasks = $openTasks->where('assignee_type', 'agent')->where('assignee_id', $a->id);
-            $runs = $activeRuns->where('agent_id', $a->id);
-            $status = ! $a->isUsable() ? 'offline'
-                : ($runs->isNotEmpty() ? 'thinking' : $this->statusFromTasks($tasks));
-            $activity = null;
-            if ($runs->isNotEmpty()) {
-                $run = $runs->first();
-                $activity = match (true) {
-                    $run->task !== null => 'Đang thực hiện: '.$run->task->title,
-                    $run->videoProject !== null => 'Đang viết kịch bản: '.$run->videoProject->title,
-                    default => 'Đang lập kế hoạch: '.($run->plan?->title ?? 'yêu cầu mới'),
-                };
-                if ($run->task !== null && $a->isUsable()) {
-                    $status = 'working';
-                }
-            }
-
-            // Phòng sản xuất: Đạo diễn phim AI & Quản lý Fanpage
-            if ($a->isUsable() && $runs->isEmpty()) {
-                [$videoStatus, $prefix] = match ($a->code) {
-                    config('studio.video_agent_code') => [['rendering' => 'working'], 'Đang làm phim: '],
-                    config('studio.publisher_agent_code') => [['publishing' => 'working', 'pending_approval' => 'reviewing'], null],
-                    default => [[], null],
-                };
-                foreach ($videoStatus as $vs => $officeStatus) {
-                    if ($v = $videos->firstWhere('status', $vs)) {
-                        $status = $officeStatus;
-                        $activity = ($prefix ?? ($vs === 'publishing' ? 'Đang đăng fanpage: ' : 'Chờ duyệt đăng: ')).$v->title;
-                        break;
-                    }
-                }
-            }
-
-            return [
-                'key' => 'agent-'.$a->id,
-                'kind' => 'agent',
-                'code' => $a->code,
-                // Khu làm việc trong văn phòng 3D: trường quay (Phòng sản xuất video) hoặc Creative Lab
-                'zone' => in_array($a->code, [config('studio.script_agent_code'), config('studio.video_agent_code'), config('studio.publisher_agent_code')], true) ? 'studio' : 'lab',
-                'is_manager' => $a->code === $managerCode,
-                'name' => $a->name,
-                'role' => $a->role,
-                'model' => $a->effectiveModel(),
-                'status' => $status,
-                'activity' => $activity ?? $this->activity($tasks),
-                'tasks' => $this->taskList($tasks),
-                'url' => route('agents.edit', $a),
-            ];
-        });
+        $agents = AgentLiveStatus::all($user, $openTasks, $activeRuns)->values()->map(fn (array $row) => [
+            'key' => 'agent-'.$row['agent']->id,
+            'kind' => 'agent',
+            'code' => $row['agent']->code,
+            // Khu làm việc trong văn phòng 3D: trường quay (Phòng sản xuất video) hoặc Creative Lab
+            'zone' => in_array($row['agent']->code, $studioCodes, true) ? 'studio' : 'lab',
+            'is_manager' => $row['agent']->code === $managerCode,
+            'name' => $row['agent']->name,
+            'role' => $row['agent']->role,
+            'model' => $row['agent']->effectiveModel(),
+            'status' => $row['status'],
+            'activity' => $row['activity'],
+            'tasks' => $this->taskList($row['tasks']),
+            'url' => route('agents.edit', $row['agent']),
+        ]);
 
         $people = User::inOrganization($user->organization_id)->get()->map(function (User $u) use ($openTasks) {
             $tasks = $openTasks->where('assignee_type', 'user')->where('assignee_id', $u->id);
@@ -113,8 +68,8 @@ class OfficeController extends Controller
                 'name' => $u->name,
                 'role' => $u->roleLabel(),
                 'model' => null,
-                'status' => $this->statusFromTasks($tasks),
-                'activity' => $this->activity($tasks),
+                'status' => AgentLiveStatus::statusFromTasks($tasks),
+                'activity' => AgentLiveStatus::activity($tasks),
                 'tasks' => $this->taskList($tasks),
                 'url' => route('tasks.index', ['assignee' => 'user:'.$u->id]),
             ];
@@ -132,27 +87,6 @@ class OfficeController extends Controller
             ],
             'updated_at' => now()->toIso8601String(),
         ]);
-    }
-
-    private function statusFromTasks(Collection $tasks): string
-    {
-        return match (true) {
-            $tasks->contains('status', 'in_progress') => 'working',
-            $tasks->contains('status', 'blocked') => 'blocked',
-            $tasks->contains('status', 'review') => 'reviewing',
-            default => 'idle',
-        };
-    }
-
-    private function activity(Collection $tasks): ?string
-    {
-        foreach (['in_progress' => 'Đang làm', 'blocked' => 'Bị chặn', 'review' => 'Chờ kiểm tra', 'todo' => 'Sắp làm'] as $status => $prefix) {
-            if ($task = $tasks->firstWhere('status', $status)) {
-                return $prefix.': '.$task->title;
-            }
-        }
-
-        return null;
     }
 
     private function taskList(Collection $tasks): array

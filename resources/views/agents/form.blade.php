@@ -3,9 +3,28 @@
 @section('content')
 @php $canManage = auth()->user()->hasPermission('agents.manage'); @endphp
 <div class="page-head">
+    @unless($agent->exists)
+        <a class="btn btn-secondary" style="order:2" href="{{ route('agents.generate') }}">✨ Tạo từ mô tả công việc</a>
+    @endunless
     <div><h1>{{ $agent->exists ? $agent->name : 'Thêm Agent' }}</h1>
         @if($agent->exists)<p class="muted">Mã <code>{{ $agent->code }}</code> · cấu hình phiên bản v{{ $agent->version }}</p>@endif</div>
 </div>
+
+@if(! $agent->exists && ($draft = session('agent_draft')))
+    <div class="alert alert-info">
+        <strong>{{ $draft['source'] === 'ai' ? '🤖 AI đã soạn bản nháp' : '⚡ Bản nháp theo mẫu' }}</strong>
+        @if($draft['matched'])
+            · chuyên môn nhận diện: {{ implode(', ', $draft['matched']) }}
+        @endif
+        @if($draft['run_id'])
+            · <a href="{{ route('ai.runs.show', $draft['run_id']) }}">xem AI Run</a>
+        @endif
+        <div class="small">Kiểm tra và chỉnh sửa trước khi lưu. Agent chỉ được tạo khi bạn bấm <strong>Lưu</strong>.</div>
+    </div>
+    @if($draft['note'])
+        <div class="alert alert-error">{{ $draft['note'] }}</div>
+    @endif
+@endif
 
 <form class="card" method="POST" action="{{ $agent->exists ? route('agents.update', $agent) : route('agents.store') }}">
     @csrf

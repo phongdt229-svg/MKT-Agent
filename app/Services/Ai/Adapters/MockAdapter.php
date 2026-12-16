@@ -24,6 +24,15 @@ class MockAdapter implements ProviderAdapter
             return $this->respond($request, MockDeliverables::for($code[1] ?? '', $taskTitle, $revision));
         }
 
+        if ($request->task === 'agent_draft') {
+            preg_match('/<<<\n(.*)\n>>>/su', $request->prompt, $desc);
+            $draft = \App\Services\Ai\AgentDraftBuilder::fromDescription($desc[1] ?? 'Agent marketing');
+            unset($draft['matched'], $draft['output_schema']);
+            $draft['system_instructions'] .= "\n(Mock Provider: bản nháp mẫu, hãy kiểm tra trước khi lưu)";
+
+            return $this->respond($request, $draft);
+        }
+
         if ($request->task === 'video_script') {
             return $this->respond($request, $this->script($revision));
         }
