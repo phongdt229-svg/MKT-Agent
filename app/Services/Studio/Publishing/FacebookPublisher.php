@@ -105,7 +105,7 @@ class FacebookPublisher implements Publisher
         }
 
         return $this->send(fn () => $this->client($account)->timeout(config('studio.facebook.upload_timeout', 900))
-            ->attach('source', fopen($photo->absolutePath(), 'r'), 'photo.'.(pathinfo($photo->path, PATHINFO_EXTENSION) ?: 'jpg'), ['Content-Type' => $photo->mime])
+            ->attach('source', $photo->readStream(), 'photo.'.(pathinfo($photo->path, PATHINFO_EXTENSION) ?: 'jpg'), ['Content-Type' => $photo->mime])
             ->post($this->url($account->page_id.'/photos'), $fields));
     }
 

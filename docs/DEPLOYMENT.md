@@ -121,7 +121,9 @@ R2_PUBLIC_URL=https://pub-xxxx.r2.dev
 
 Tự xóa video cũ: mặc định chỉ giữ file video **30 ngày gần nhất** (`VIDEO_RETENTION_DAYS`, tối đa 30, `0` = tắt), bộ lập lịch chạy `php artisan video:prune` lúc 03:30 mỗi ngày. Kịch bản, caption, số liệu vẫn giữ; không xóa video đang làm phim, chờ duyệt, đã hẹn giờ, đang đăng hoặc chờ đăng tay. Xem trước: `php artisan video:prune --dry-run`. Admin cũng có nút **Xem trước / Xóa ngay** trong Cấu hình làm phim. Trên trang mỗi video có nút **⬇️ Tải video về máy** (R2: link ký tạm 10 phút, tải thẳng từ R2) để giữ bản gốc trước khi file bị xóa.
 
-Ghi chú: ffmpeg vẫn cần trên server để ghép cảnh (làm trong `storage/app/tmp`, xong tự xóa). Khi đăng fanpage, Facebook tự tải video qua link R2. Video mới nằm trong thư mục có mã khó đoán (`studio/<id>-<mã>/...`) nên không dò được link video chưa duyệt; mã sinh từ `APP_KEY`, giữ nguyên `APP_KEY` khi chuyển server. Thư viện file (ảnh/tài liệu tải lên) vẫn lưu trên server.
+Thư viện file (ảnh, clip tự quay, tài liệu) cũng lưu được trên R2: đặt `MEDIA_DISK=r2_media` (file **riêng tư**, chỉ mở qua app bằng link ký tạm 10 phút; mặc định dùng chung bucket video với tên file ngẫu nhiên, muốn tách hẳn thì tạo bucket riêng **không** bật Public access, thêm quyền cho token và đặt `R2_MEDIA_BUCKET`). Chuyển file cũ: `php artisan media:move-to-cloud --dry-run` → `php artisan media:move-to-cloud` → mở thử → `php artisan media:move-to-cloud --delete-local`. Trang Cấu hình làm phim hiện dung lượng R2 đang dùng so với 10 GB miễn phí (`CLOUD_FREE_GB`), cảnh báo khi quá 80%.
+
+Ghi chú: ffmpeg vẫn cần trên server để ghép cảnh (làm trong `storage/app/tmp`, xong tự xóa). Khi đăng fanpage, Facebook tự tải video qua link R2. Video mới nằm trong thư mục có mã khó đoán (`studio/<id>-<mã>/...`) nên không dò được link video chưa duyệt; mã sinh từ `APP_KEY`, giữ nguyên `APP_KEY` khi chuyển server.
 
 ## 8. Mỗi lần cập nhật code
 

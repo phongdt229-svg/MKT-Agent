@@ -38,6 +38,9 @@
         <env name="R2_BUCKET" value="test-bucket" force="true"/>
         <env name="R2_ENDPOINT" value="http://127.0.0.1:9" force="true"/>
         <env name="R2_PUBLIC_URL" value="https://cdn.invalid" force="true"/>
+        <env name="R2_MEDIA_BUCKET" value="test-media" force="true"/>
+        <env name="MEDIA_DISK" value="local" force="true"/>
+        <env name="CLOUD_FREE_GB" value="10" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

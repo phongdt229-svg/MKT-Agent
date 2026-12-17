@@ -69,6 +69,10 @@ class MediaController extends Controller
     public function file(Request $request, MediaAsset $media)
     {
         abort_unless($media->exists(), 404);
+        if ($media->onCloud()) {
+            // Tải thẳng từ R2 bằng link ký tạm: server không tốn băng thông, file không có link công khai cố định
+            return redirect()->away($media->temporaryUrl($request->boolean('download')));
+        }
         $headers = ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=3600'];
         $inline = in_array($media->kind, ['image', 'video'], true) && ! $request->boolean('download');
         if ($inline) {

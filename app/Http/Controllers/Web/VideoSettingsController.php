@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use App\Support\CloudUsage;
 use App\Support\VideoStorage;
 
 /**
@@ -34,6 +35,10 @@ class VideoSettingsController extends Controller
                 'public_url' => config('filesystems.disks.'.VideoStorage::diskName().'.url'),
                 'local_mb' => round(collect(Storage::disk('public')->allFiles('studio'))->sum(fn ($f) => Storage::disk('public')->size($f)) / 1048576, 1),
                 'check' => session('storage_check'),
+                'media_disk' => (string) config('media.disk'),
+                'media_cloud' => VideoStorage::isCloud((string) config('media.disk')),
+                'media_local_mb' => round(collect(Storage::disk('local')->allFiles('media'))->sum(fn ($f) => Storage::disk('local')->size($f)) / 1048576, 1),
+                'usage' => $this->usage($request->boolean('refresh_usage')),
             ],
         ]);
     }
@@ -48,6 +53,16 @@ class VideoSettingsController extends Controller
         return back()->with('storage_check', $result);
     }
 
+    /** Dung lượng đang dùng trên R2; lỗi kết nối thì báo thay vì làm hỏng trang. */
+    private function usage(bool $fresh): ?array
+    {
+        try {
+            return CloudUsage::summary($fresh);
+        } catch (\Throwable $e) {
+            return ['error' => \Illuminate\Support\Str::limit($e->getMessage(), 200)];
+        }
+    }
+
     /** Nút "Xem trước" / "Xóa ngay": xóa file video cũ hơn N ngày (1–30) trên kho lưu trữ video. */
     public function prune(Request $request)
     {
@@ -60,6 +75,7 @@ class VideoSettingsController extends Controller
         Artisan::call('video:prune', ['--days' => (int) $data['days'], '--dry-run' => $preview]);
         $lines = array_values(array_filter(array_map(fn ($l) => trim(str_replace('[Xem trước] ', '', $l)), preg_split('/\R/', Artisan::output()))));
         if (! $preview) {
+            CloudUsage::forget();
             AuditLogger::log('video_settings.videos_pruned', $request->user()->organization, ['days' => (int) $data['days'], 'disk' => VideoStorage::diskName(), 'result' => end($lines) ?: '']);
         }
 

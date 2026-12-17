@@ -62,6 +62,22 @@ return [
             'report' => false,
         ],
 
+        // Thư viện file trên R2 (MEDIA_DISK=r2_media): file RIÊNG TƯ, không có link công khai — app chỉ cấp link ký tạm
+        // sau khi kiểm tra quyền. Mặc định dùng chung bucket video (tên file ngẫu nhiên, không liệt kê được);
+        // muốn tách hẳn thì tạo bucket riêng KHÔNG bật Public access và đặt R2_MEDIA_BUCKET.
+        'r2_media' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => 'auto',
+            'bucket' => env('R2_MEDIA_BUCKET', env('R2_BUCKET')),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => false,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

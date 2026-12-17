@@ -21,6 +21,9 @@ return [
     // Chỉ giữ file video (cảnh + video đã ghép) trong N ngày gần nhất (tối đa 30); file cũ hơn tự xóa mỗi đêm (lệnh video:prune).
     // Kịch bản, caption, lịch sử, số liệu vẫn giữ. 0 = không tự xóa.
     'retention_max_days' => 30,
+
+    // Hạn mức miễn phí của kho đám mây (Cloudflare R2: 10 GB) để cảnh báo trên trang Cấu hình làm phim
+    'cloud_free_gb' => (float) env('CLOUD_FREE_GB', 10),
     'retention_days' => min(30, max(0, (int) env('VIDEO_RETENTION_DAYS', 30))),
 
     'aspect_ratios' => ['16:9' => 'Ngang 16:9'],

@@ -108,7 +108,33 @@
                 </div>
             @endif
         </td></tr>
-        <tr><th>Video trên ổ cứng server</th><td>{{ number_format($storage['local_mb'], 1, ',', '.') }} MB</td></tr>
+        @if($u = $storage['usage'])
+            <tr><th>Dung lượng R2</th><td>
+                @if(isset($u['error']))
+                    <span class="small" style="color:#b91c1c">⚠️ Không đọc được dung lượng: {{ $u['error'] }}</span>
+                @else
+                    @php $pct = min(100, $u['percent']); $color = $u['percent'] >= 90 ? '#dc2626' : ($u['percent'] >= 80 ? '#d97706' : '#16a34a'); @endphp
+                    <strong>{{ \App\Support\CloudUsage::human($u['bytes']) }}</strong> / {{ rtrim(rtrim(number_format($u['free_gb'], 1, ',', '.'), '0'), ',') }} GB miễn phí ({{ number_format($u['percent'], 1, ',', '.') }}%) · {{ number_format($u['files']) }} file
+                    <div style="height:8px;background:#e5e7eb;border-radius:4px;margin:6px 0;max-width:420px" role="progressbar" aria-valuenow="{{ $u['percent'] }}" aria-valuemin="0" aria-valuemax="100" aria-label="Dung lượng R2 đã dùng">
+                        <div style="height:8px;width:{{ $pct }}%;background:{{ $color }};border-radius:4px"></div>
+                    </div>
+                    <div class="small muted">Video {{ \App\Support\CloudUsage::human($u['groups']['studio']) }} · Thư viện file {{ \App\Support\CloudUsage::human($u['groups']['media']) }}@if($u['groups']['other']) · khác {{ \App\Support\CloudUsage::human($u['groups']['other']) }}@endif
+                        · cập nhật {{ \Illuminate\Support\Carbon::parse($u['checked_at'])->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m') }}
+                        · <a href="{{ route('admin.video_settings', ['refresh_usage' => 1]) }}">Làm mới</a></div>
+                    @if($u['percent'] >= 80)
+                        <div class="alert alert-error small" style="margin-top:6px">⚠️ Đã dùng {{ number_format($u['percent'], 0) }}% hạn mức miễn phí. Phần vượt Cloudflare tính khoảng $0,015/GB/tháng; có thể giảm số ngày giữ video hoặc bấm "Xóa ngay".</div>
+                    @endif
+                @endif
+            </td></tr>
+        @endif
+        <tr><th>Thư viện file</th><td>
+            @if($storage['media_cloud'])
+                <strong>☁️ R2, riêng tư</strong> (<code>{{ $storage['media_disk'] }}</code>): chỉ mở được qua app, mỗi lần cấp link tạm 10 phút.
+            @else
+                <strong>💽 Ổ cứng server</strong> (<code>storage/app/private</code>). Đặt MEDIA_DISK=r2_media trong .env để lưu lên R2.
+            @endif
+        </td></tr>
+        <tr><th>Trên ổ cứng server</th><td>Video {{ number_format($storage['local_mb'], 1, ',', '.') }} MB · Thư viện file {{ number_format($storage['media_local_mb'], 1, ',', '.') }} MB</td></tr>
     </table>
     <form method="POST" action="{{ route('admin.video_settings.storage_test') }}" style="margin-top:10px">
         @csrf
@@ -122,6 +148,7 @@
             <li>Trong <code>.env</code> trên server: <code>VIDEO_STORAGE_DISK=r2</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, <code>R2_BUCKET</code>, <code>R2_ENDPOINT</code>, <code>R2_PUBLIC_URL</code>; chạy <code>php artisan config:cache</code> và <code>php artisan queue:restart</code>.</li>
             <li>Bấm "Kiểm tra kết nối kho lưu trữ" ở trên.</li>
             <li>Chuyển video cũ: <code>php artisan video:move-to-cloud --dry-run</code> (xem trước) → <code>php artisan video:move-to-cloud</code> → kiểm tra video phát được → <code>php artisan video:move-to-cloud --delete-local</code> để xóa bản trên server.</li>
+            <li>Thư viện file (ảnh, clip, tài liệu): đặt <code>MEDIA_DISK=r2_media</code> trong .env, rồi chuyển file cũ bằng <code>php artisan media:move-to-cloud --dry-run</code> → <code>php artisan media:move-to-cloud</code> → mở thử vài file → <code>php artisan media:move-to-cloud --delete-local</code>.</li>
         </ol>
         <p class="small muted">Key R2 chỉ đặt trong .env trên server, không nhập trên giao diện. Video mới được lưu trong thư mục có mã khó đoán nên không dò được link video chưa duyệt.</p>
     </details>

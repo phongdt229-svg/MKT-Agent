@@ -71,6 +71,9 @@ class PruneOldVideos extends Command
             }
         }
 
+        if (! $dry && $stats['files']) {
+            \App\Support\CloudUsage::forget();
+        }
         $summary = sprintf('%d video · %d file · %s MB', $stats['videos'], $stats['files'], round($stats['bytes'] / 1048576, 1));
         $this->info(($dry ? '[Xem trước] Sẽ xóa ' : 'Đã xóa ').$summary." (cũ hơn {$days} ngày).".($stats['kept'] ? " Giữ lại {$stats['kept']} video đang chờ duyệt / chờ đăng." : ''));
 

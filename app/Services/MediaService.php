@@ -68,7 +68,7 @@ class MediaService
             throw new BusinessRuleException('Không lưu được file, vui lòng thử lại.', 'MEDIA_STORE_FAILED', 500);
         }
 
-        $meta = $this->probe($kind, Storage::disk($disk)->path($path));
+        $meta = $this->probe($kind, (string) $file->getRealPath()); // đọc từ file tạm: disk có thể là kho đám mây
         $asset = MediaAsset::create([
             'organization_id' => $user->organization_id,
             'uploaded_by' => $user->id,
