@@ -54,12 +54,15 @@ class FullPackage
                 throw new \RuntimeException("Không tạo được file {$zipPath}");
             }
             $zip->addFile($dbFile, basename($dbFile));
-            if ($withFiles && is_dir($public = storage_path('app/public'))) {
-                foreach (File::allFiles($public) as $f) {
+            foreach ($withFiles ? self::fileRoots() : [] as $prefix => $root) {
+                if (! is_dir($root)) {
+                    continue;
+                }
+                foreach (File::allFiles($root) as $f) {
                     if ($f->getFilename() === '.gitignore') {
                         continue;
                     }
-                    $zip->addFile($f->getPathname(), 'files/public/'.str_replace('\\', '/', $f->getRelativePathname()));
+                    $zip->addFile($f->getPathname(), "files/{$prefix}/".str_replace('\\', '/', $f->getRelativePathname()));
                     $manifest['files']++;
                 }
             }
@@ -70,6 +73,17 @@ class FullPackage
         }
 
         return ['path' => $zipPath, 'manifest' => $manifest];
+    }
+
+    /**
+     * Thư mục file được đóng gói: video/ảnh công khai (storage/app/public) và Thư viện file riêng tư
+     * (storage/app/private/media). File đã nằm trên R2 không đóng gói: dữ liệu giữ nguyên link/đường dẫn R2.
+     *
+     * @return array<string, string> tiền tố trong gói => thư mục trên máy
+     */
+    public static function fileRoots(): array
+    {
+        return ['public' => storage_path('app/public'), 'private/media' => storage_path('app/private/media')];
     }
 
     /** Đọc manifest để xem trước, không thay đổi gì. */
@@ -117,9 +131,11 @@ class FullPackage
             }
 
             $files = 0;
-            if ($withFiles && is_dir("{$tmp}/files/public")) {
-                $target = storage_path('app/public');
-                foreach (File::allFiles("{$tmp}/files/public") as $f) {
+            foreach ($withFiles ? self::fileRoots() : [] as $prefix => $target) {
+                if (! is_dir("{$tmp}/files/{$prefix}")) {
+                    continue; // gói cũ chỉ có files/public
+                }
+                foreach (File::allFiles("{$tmp}/files/{$prefix}") as $f) {
                     $dest = $target.'/'.$f->getRelativePathname();
                     File::ensureDirectoryExists(dirname($dest));
                     File::copy($f->getPathname(), $dest);
@@ -185,7 +201,7 @@ class FullPackage
             if (str_starts_with($name, '/') || preg_match('#(^|/)\.\.(/|$)#', $name) || preg_match('/^[A-Za-z]:/', $name)) {
                 throw new \RuntimeException("Gói chứa đường dẫn không hợp lệ: {$name}");
             }
-            if (! in_array($name, ['manifest.json', 'database.sql', 'database.sqlite'], true) && ! str_starts_with($name, 'files/public/')) {
+            if (! in_array($name, ['manifest.json', 'database.sql', 'database.sqlite'], true) && ! str_starts_with($name, 'files/public/') && ! str_starts_with($name, 'files/private/media/')) {
                 continue; // bỏ qua file lạ
             }
             File::ensureDirectoryExists(dirname("{$dir}/{$name}"));

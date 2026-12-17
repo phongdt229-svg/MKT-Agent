@@ -63,7 +63,7 @@ Bộ lập lịch lo các việc: đăng video / bài đã hẹn giờ (mỗi ph
 - Tự động mỗi ngày lúc `BACKUP_DAILY_AT` (mặc định 02:00 giờ VN), giữ `BACKUP_KEEP` bản (mặc định 14) trong `storage/app/backups`.
 - Chạy tay: `php artisan db:backup`.
 - **Nên chép thư mục backup ra nơi khác** (ổ khác, Google Drive, S3…) vì backup nằm cùng server.
-- Sao lưu thêm `storage/app/public` (video, ảnh đã tải lên) và file `.env`.
+- Sao lưu thêm `storage/app/public`, `storage/app/private/media` (file còn trên server) và file `.env`; file trên R2 do Cloudflare lưu.
 
 Khôi phục MySQL:
 
@@ -86,7 +86,7 @@ php artisan data:export-full --without-files # chỉ DB, không kèm video/ảnh
 php artisan data:import-full /duong-dan/mkt-agent-full-<ngày>.zip
 ```
 
-- Gói gồm database (trừ hàng đợi job, cache, phiên đăng nhập) và `storage/app/public`.
+- Gói gồm database (trừ hàng đợi job, cache, phiên đăng nhập) cùng file đã tải lên còn nằm trên server: `storage/app/public` (video cũ) và `storage/app/private/media` (Thư viện file). File đã nằm trên R2 không đóng gói, dữ liệu giữ nguyên đường dẫn R2 (dùng cùng bucket và cùng `APP_KEY` ở production).
 - Lệnh nhập hiện thông tin gói, hỏi xác nhận, **tự chạy `db:backup` trước** (backup lỗi thì dừng), xóa các bảng cũ rồi nạp lại, sau đó chạy `migrate --force`, `cache:clear`, `queue:restart`.
 - Cần `mysql` và `mysqldump` trên máy. Windows XAMPP: đặt `BACKUP_MYSQLDUMP` và `BACKUP_MYSQL` trỏ tới `C:/xampp/mysql/bin/...exe`.
 - API key, token fanpage được mã hóa bằng `APP_KEY`. **Dùng cùng `APP_KEY` với local** thì key vẫn đọc được; khác `APP_KEY` thì app tự xóa các key không giải mã được và báo cần nhập lại.

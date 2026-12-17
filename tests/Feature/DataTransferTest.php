@@ -183,4 +183,29 @@ class DataTransferTest extends TestCase
         @unlink($bad);
         @unlink($evil);
     }
+
+    public function test_full_package_includes_media_library_files(): void
+    {
+        $roots = FullPackage::fileRoots();
+        $this->assertSame(storage_path('app/public'), $roots['public']);
+        $this->assertSame(storage_path('app/private/media'), $roots['private/media']); // Thư viện file riêng tư
+
+        $dir = storage_path('framework/testing/pkg-'.uniqid());
+        @mkdir($dir, 0777, true);
+        $zip = new ZipArchive;
+        $zip->open("{$dir}/p.zip", ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('files/public/studio/1/final.mp4', 'V');
+        $zip->addFromString('files/private/media/1/2026/12/a.png', 'M');
+        $zip->addFromString('files/private/secret.txt', 'X'); // ngoài Thư viện: bỏ qua
+        $zip->close();
+        $zip->open("{$dir}/p.zip");
+        $out = "{$dir}/out";
+        (fn ($z, $d) => $this->extractSafely($z, $d))->call(app(FullPackage::class), $zip, $out);
+        $zip->close();
+
+        $this->assertFileExists("{$out}/files/public/studio/1/final.mp4");
+        $this->assertSame('M', file_get_contents("{$out}/files/private/media/1/2026/12/a.png"));
+        $this->assertFileDoesNotExist("{$out}/files/private/secret.txt");
+        \Illuminate\Support\Facades\File::deleteDirectory($dir);
+    }
 }
