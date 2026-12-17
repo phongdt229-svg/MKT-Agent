@@ -142,4 +142,56 @@ class PruneOldVideosTest extends TestCase
         $this->assertSame(30, config('studio.retention_days'));
         putenv('VIDEO_RETENTION_DAYS=30');
     }
+
+    public function test_videos_waiting_for_approval_or_manual_posting_are_kept(): void
+    {
+        $pending = $this->videoWithFiles('pending_approval', 40);
+        $manual = $this->videoWithFiles('awaiting_manual', 40);
+        $rejected = $this->videoWithFiles('rejected', 40);
+
+        $this->artisan('video:prune')->expectsOutputToContain('Đã xóa 1 video · 3 file · 0 MB (cũ hơn 20 ngày). Giữ lại 2 video')->assertSuccessful();
+        $this->assertCount(3, Storage::disk('r2')->allFiles(VideoStorage::projectDir($pending->id)));
+        $this->assertCount(3, Storage::disk('r2')->allFiles(VideoStorage::projectDir($manual->id)));
+        $this->assertSame([], Storage::disk('r2')->allFiles(VideoStorage::projectDir($rejected->id)));
+
+        $this->actingAs($this->users['admin'])->get(route('studio.show', $pending))->assertOk()->assertSee('Không tự xóa khi đang chờ duyệt');
+    }
+
+    public function test_download_button_gives_attachment_link_from_cloud(): void
+    {
+        $cdn = self::CDN;
+        Storage::disk('r2')->buildTemporaryUrlsUsing(fn ($path, $expiration, $options) => $cdn.'/'.$path.'?signed=1&'.http_build_query($options));
+        $video = $this->videoWithFiles('published', 5);
+        $expires = $video->rendered_at->copy()->addDays(20)->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y');
+
+        $this->actingAs($this->users['admin'])->get(route('studio.show', $video))->assertOk()
+            ->assertSee('Tải video về máy')->assertSee(route('studio.download', $video))->assertSee($expires);
+
+        $res = $this->actingAs($this->users['admin'])->get(route('studio.download', $video));
+        $res->assertRedirect();
+        $location = $res->headers->get('Location');
+        $this->assertStringStartsWith(self::CDN.'/'.VideoStorage::dir($video->id, 1).'/final.mp4?signed=1', $location);
+        $this->assertStringContainsString(urlencode('attachment; filename="video-published-'.$video->id.'.mp4"'), $location);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'video.downloaded']);
+
+        // Người không có quyền xem video
+        $this->actingAs($this->users['viewer'] ?? $this->users['auditor'])->get(route('studio.download', $video))->assertStatus(
+            ($this->users['viewer'] ?? null) ? 403 : 302);
+
+        // File đã tự xóa: báo lỗi, không tải
+        $this->artisan('video:prune', ['--days' => 1])->assertSuccessful();
+        $this->actingAs($this->users['admin'])->from(route('studio.show', $video))->get(route('studio.download', $video))
+            ->assertRedirect(route('studio.show', $video))->assertSessionHas('error');
+    }
+
+    public function test_download_from_server_disk_is_an_attachment(): void
+    {
+        Storage::fake('public', ['url' => 'http://localhost/storage']);
+        config(['studio.storage_disk' => 'public']);
+        $video = $this->videoWithFiles('published', 2);
+
+        $res = $this->actingAs($this->users['admin'])->get(route('studio.download', $video));
+        $res->assertOk();
+        $this->assertStringContainsString('attachment; filename=video-published-'.$video->id.'.mp4', $res->headers->get('Content-Disposition'));
+    }
 }

@@ -76,7 +76,7 @@
 @elseif($video->status === 'publishing')
     <div class="alert alert-info" role="status">📘 Quản lý Fanpage đang đăng video lên <strong>{{ $video->socialAccount?->name }}</strong>…</div>
 @elseif($video->status === 'published')
-    <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->format('d/m/Y H:i') }}.
+    <div class="alert alert-success">🎉 Đã đăng lên fanpage <strong>{{ $video->socialAccount?->name }}</strong> lúc {{ $video->published_at?->copy()->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }} (giờ Việt Nam).
         @if($video->post_url)<a href="{{ $video->post_url }}" target="_blank" rel="noopener">Xem bài đăng ↗</a>@elseif($video->post_id)<span class="muted">(Fanpage giả lập — mã bài: {{ $video->post_id }})</span>@else <span class="muted">(đăng tay)</span>@endif</div>
 @elseif($video->status === 'scheduled')
     <div class="alert alert-info" role="status">⏰ Đã duyệt. Quản lý Fanpage sẽ tự đăng lên <strong>{{ $video->socialAccount?->name }}</strong> lúc <strong>{{ $video->scheduled_at?->setTimezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</strong> (giờ Việt Nam).</div>
@@ -112,6 +112,23 @@
                     (kho lưu trữ chỉ giữ video {{ config('studio.retention_days') }} ngày gần nhất). Kịch bản, caption và số liệu vẫn còn.</div>
             @elseif($video->video_url && ! $video->video_is_mock)
                 <div class="player" style="{{ $playerStyle }}"><video src="{{ $video->video_url }}" controls playsinline preload="metadata"></video></div>
+                @php
+                    $keepDays = (int) config('studio.retention_days');
+                    $keptStatus = in_array($video->status, \App\Console\Commands\PruneOldVideos::KEEP_STATUSES, true);
+                    $expires = $keepDays > 0 && $video->rendered_at ? $video->rendered_at->copy()->addDays($keepDays) : null;
+                @endphp
+                <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                    <a class="btn btn-secondary btn-sm" href="{{ route('studio.download', $video) }}">⬇️ Tải video về máy</a>
+                    @if($keepDays > 0)
+                        <span class="small muted">
+                            @if($keptStatus)
+                                Không tự xóa khi đang chờ duyệt / chờ đăng.
+                            @elseif($expires)
+                                File lưu trên kho đến khoảng <strong>{{ $expires->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y') }}</strong> (giữ {{ $keepDays }} ngày), tải về nếu cần giữ lâu hơn.
+                            @endif
+                        </span>
+                    @endif
+                </div>
                 @if($video->video_cost_usd !== null)<p class="small muted" style="margin-top:8px">{{ ['gemini' => 'Gemini', 'manual' => 'Clip tự làm'][$video->video_provider] ?? $video->video_provider }} · {{ $video->video_clips['resolution'] ?? '' }}@if(! empty($video->video_clips['credits'])) · {{ number_format($video->video_clips['credits']) }} credit @endif · {{ (float) $video->video_cost_usd > 0 ? 'chi phí ước tính $'.number_format((float) $video->video_cost_usd, 2) : 'miễn phí' }}</p>@endif
             @elseif($video->hasVideo() && ! $video->video_is_mock && $clips->isNotEmpty())
                 <div class="player" style="{{ $playerStyle }}"><video id="clipPlayer" src="{{ $clips[0]['url'] }}" controls playsinline preload="metadata" data-clips='@json($clips->pluck('url'))'></video></div>

@@ -82,7 +82,7 @@
             @else
                 Đang tắt (VIDEO_RETENTION_DAYS=0)
             @endif
-            <div class="small muted">Kịch bản, caption, số liệu vẫn giữ. Không xóa video đang làm phim / đang đăng / đã hẹn giờ. Đổi số ngày bằng VIDEO_RETENTION_DAYS trong .env (tối đa {{ config('studio.retention_max_days') }}, 0 = tắt).</div>
+            <div class="small muted">Kịch bản, caption, số liệu vẫn giữ. Không xóa video đang làm phim, chờ duyệt, đã hẹn giờ hoặc chờ đăng tay. Đổi số ngày bằng VIDEO_RETENTION_DAYS trong .env (tối đa {{ config('studio.retention_max_days') }}, 0 = tắt).</div>
             <form method="POST" action="{{ route('admin.video_settings.prune') }}" style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 @csrf
                 <label class="small" for="pruneDays">Xóa file video cũ hơn</label>

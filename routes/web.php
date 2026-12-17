@@ -123,6 +123,7 @@ Route::middleware(['auth', 'active', 'onboarding'])->group(function () {
     Route::post('studio', [StudioController::class, 'store'])->name('studio.store')->middleware('throttle:ai');
     Route::get('studio/{video}', [StudioController::class, 'show'])->name('studio.show');
     Route::get('studio/{video}/edit', [StudioController::class, 'edit'])->name('studio.edit');
+    Route::get('studio/{video}/download', [StudioController::class, 'download'])->name('studio.download')->middleware('throttle:30,1');
     Route::put('studio/{video}', [StudioController::class, 'update'])->name('studio.update');
     Route::post('studio/{video}/rewrite', [StudioController::class, 'rewrite'])->name('studio.rewrite')->middleware('throttle:ai');
     Route::post('studio/{video}/render', [StudioController::class, 'render'])->name('studio.render');

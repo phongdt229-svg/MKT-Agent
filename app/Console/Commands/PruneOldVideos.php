@@ -10,7 +10,7 @@ use League\Flysystem\FileAttributes;
 /**
  * Chỉ giữ file video trong N ngày gần nhất (VIDEO_RETENTION_DAYS, mặc định và tối đa 30) trên kho lưu trữ video (R2 hoặc ổ cứng).
  * Xóa file cảnh / video đã ghép cũ hơn N ngày; kịch bản, caption, lịch sử, số liệu vẫn giữ.
- * Không đụng video đang làm phim / đang đăng / đã hẹn giờ đăng (cần file để đăng).
+ * Không đụng video đang làm phim / chờ duyệt / đã hẹn giờ / đang đăng / chờ đăng tay (cần file để duyệt và đăng).
  */
 class PruneOldVideos extends Command
 {
@@ -18,8 +18,8 @@ class PruneOldVideos extends Command
 
     protected $description = 'Xóa file video cũ hơn N ngày trên kho lưu trữ video, chỉ giữ N ngày gần nhất';
 
-    /** Trạng thái còn cần file video → không xóa. */
-    public const KEEP_STATUSES = ['rendering', 'publishing', 'scheduled'];
+    /** Trạng thái còn cần file video → không xóa (đang làm phim, chờ duyệt, đã hẹn giờ, đang đăng, chờ đăng tay). */
+    public const KEEP_STATUSES = ['rendering', 'pending_approval', 'scheduled', 'publishing', 'awaiting_manual'];
 
     public function handle(): int
     {
@@ -72,7 +72,7 @@ class PruneOldVideos extends Command
         }
 
         $summary = sprintf('%d video · %d file · %s MB', $stats['videos'], $stats['files'], round($stats['bytes'] / 1048576, 1));
-        $this->info(($dry ? '[Xem trước] Sẽ xóa ' : 'Đã xóa ').$summary." (cũ hơn {$days} ngày).".($stats['kept'] ? " Giữ lại {$stats['kept']} video đang làm phim / chờ đăng." : ''));
+        $this->info(($dry ? '[Xem trước] Sẽ xóa ' : 'Đã xóa ').$summary." (cũ hơn {$days} ngày).".($stats['kept'] ? " Giữ lại {$stats['kept']} video đang chờ duyệt / chờ đăng." : ''));
 
         return self::SUCCESS;
     }

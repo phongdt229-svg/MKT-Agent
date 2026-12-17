@@ -12,6 +12,9 @@ use App\Services\ApprovalService;
 use App\Services\Studio\ScriptNormalizer;
 use App\Services\Studio\StudioService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use App\Services\AuditLogger;
+use App\Support\VideoStorage;
 use Illuminate\Validation\Rule;
 
 /**
@@ -246,6 +249,22 @@ class StudioController extends Controller
         $this->studio->retryPublish($video, $user);
 
         return redirect()->route('studio.show', $video)->with('success', 'Đang thử đăng lại lên fanpage.');
+    }
+
+    /** Tải video đã ghép về máy. Kho đám mây: chuyển tới link ký tạm 10 phút (tải thẳng từ R2, server không tốn băng thông). */
+    public function download(Request $request, VideoProject $video)
+    {
+        $this->authorizeView($request);
+        $path = VideoStorage::pathForUrl($video->video_url);
+        if (! $path || $video->video_is_mock || ! empty($video->video_clips['video_pruned_at']) || ! VideoStorage::exists($path)) {
+            return back()->with('error', 'Video này không còn file để tải về (chưa ghép xong hoặc đã tự xóa).');
+        }
+        $name = (Str::slug(Str::limit($video->title, 60, '')) ?: 'video').'-'.$video->id.'.mp4';
+        AuditLogger::log('video.downloaded', $video, ['file' => $name]);
+
+        return VideoStorage::isCloud()
+            ? redirect()->away(VideoStorage::disk()->temporaryUrl($path, now()->addMinutes(10), ['ResponseContentDisposition' => 'attachment; filename="'.$name.'"']))
+            : VideoStorage::disk()->download($path, $name);
     }
 
     private function authorizeView(Request $request): void
